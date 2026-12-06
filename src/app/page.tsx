@@ -1,11 +1,4 @@
-const SUPPORTED_ROLES = [
-  "Cloud Engineer",
-  "Security Analyst",
-  "Software Developer",
-  "Data / AI Engineer",
-  "Product Manager",
-  "Student",
-];
+import { SUPPORTED_ROLES } from "@/lib/roles";
 
 const HOW_IT_WORKS = [
   {
@@ -34,7 +27,7 @@ export default function Home() {
         className="pointer-events-none absolute top-1/3 left-1/2 -z-0 h-[420px] w-[640px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/10 blur-3xl"
       />
 
-      <div className="relative z-10 flex w-full max-w-4xl flex-col items-center text-center">
+      <div className="relative z-10 flex w-full max-w-5xl flex-col items-center text-center">
         {/* Hero */}
         <div className="flex max-w-2xl flex-col items-center">
           <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3.5 py-1.5 text-xs font-medium tracking-wide text-zinc-300 shadow-sm backdrop-blur-sm">
@@ -53,21 +46,38 @@ export default function Home() {
         </div>
 
         {/* Supported Roles */}
-        <section aria-labelledby="supported-roles-heading" className="mt-14 w-full max-w-2xl">
+        <section aria-labelledby="supported-roles-heading" className="mt-16 w-full">
           <h2
             id="supported-roles-heading"
             className="text-xs font-medium uppercase tracking-widest text-zinc-500"
           >
             Supported Roles
           </h2>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="mt-5 grid grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
             {SUPPORTED_ROLES.map((role) => (
-              <span
-                key={role}
-                className="rounded-full border border-zinc-800 bg-zinc-900/60 px-3.5 py-1.5 text-xs font-medium text-zinc-300"
+              <div
+                key={role.id}
+                className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:border-indigo-500/40"
               >
-                {role}
-              </span>
+                <div>
+                  <h3 className="text-sm font-semibold text-white">
+                    {role.label}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                    {role.description}
+                  </p>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {role.focusAreas.map((area) => (
+                    <span
+                      key={area}
+                      className="rounded-full border border-zinc-800 bg-zinc-950/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300"
+                    >
+                      {area}
+                    </span>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </section>
