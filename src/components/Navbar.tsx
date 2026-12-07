@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 
 export function Navbar() {
   return (
@@ -6,9 +7,9 @@ export function Navbar() {
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
         <Link
           href="/"
-          className="text-sm font-semibold tracking-tight text-white transition-colors hover:text-zinc-200"
+          className="transition-opacity hover:opacity-90"
         >
-          RoleBrief
+          <Logo />
         </Link>
 
         <div className="flex items-center gap-3">

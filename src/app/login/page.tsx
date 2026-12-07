@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Logo } from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "signin" | "signup";
@@ -84,6 +85,10 @@ export default function LoginPage() {
       />
 
       <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-6 shadow-xl backdrop-blur-sm sm:p-8">
+        <div className="mb-5 flex justify-center">
+          <Logo />
+        </div>
+
         <div className="text-center">
           <h1 className="text-2xl font-semibold tracking-tight text-white">
             {isSignUp ? "Create your account" : "Sign in to RoleBrief"}
