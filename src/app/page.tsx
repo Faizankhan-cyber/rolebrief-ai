@@ -45,12 +45,18 @@ export default function Home() {
             practical takeaways tailored to your role.
           </p>
 
-          <div className="mt-8 flex items-center justify-center">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/login"
-              className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-zinc-950"
+              className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
             >
               Get Started
+            </Link>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/80 px-5 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+            >
+              Try Interactive Preview
             </Link>
           </div>
         </div>
@@ -59,15 +65,16 @@ export default function Home() {
         <section aria-labelledby="supported-roles-heading" className="mt-16 w-full">
           <h2
             id="supported-roles-heading"
-            className="text-xs font-medium uppercase tracking-widest text-zinc-500"
+            className="text-xs font-medium uppercase tracking-widest text-zinc-400"
           >
             Supported Roles
           </h2>
           <div className="mt-5 grid grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
             {SUPPORTED_ROLES.map((role) => (
-              <div
+              <Link
                 key={role.id}
-                className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:border-indigo-500/40"
+                href={`/dashboard?role=${role.id}`}
+                className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:border-indigo-500/50 hover:bg-zinc-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
               >
                 <div>
                   <h3 className="text-sm font-semibold text-white">
@@ -87,7 +94,7 @@ export default function Home() {
                     </span>
                   ))}
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </section>
@@ -96,7 +103,7 @@ export default function Home() {
         <section aria-labelledby="how-it-works-heading" className="mt-16 w-full">
           <h2
             id="how-it-works-heading"
-            className="text-xs font-medium uppercase tracking-widest text-zinc-500"
+            className="text-xs font-medium uppercase tracking-widest text-zinc-400"
           >
             How It Works
           </h2>

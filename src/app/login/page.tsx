@@ -19,6 +19,14 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryError = getCallbackErrorMessage(searchParams.get("error"));
+  const roleParam = searchParams.get("role");
+  const nextDashboardPath = roleParam
+    ? `/dashboard?role=${encodeURIComponent(roleParam)}`
+    : "/dashboard";
+  const callbackRedirectUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextDashboardPath)}`
+      : "";
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -50,7 +58,7 @@ function LoginForm() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "github",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: callbackRedirectUrl,
         },
       });
 
@@ -90,7 +98,7 @@ function LoginForm() {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: callbackRedirectUrl,
           },
         });
 
@@ -101,7 +109,7 @@ function LoginForm() {
 
         if (data.session) {
           setSuccessMessage("Account created. Redirecting to dashboard...");
-          router.push("/dashboard");
+          router.push(nextDashboardPath);
           router.refresh();
           return;
         }
@@ -121,7 +129,7 @@ function LoginForm() {
       }
 
       setSuccessMessage("Signed in. Redirecting to dashboard...");
-      router.push("/dashboard");
+      router.push(nextDashboardPath);
       router.refresh();
     } catch {
       setErrorMessage("Something went wrong. Please try again.");
