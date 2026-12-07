@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { AuthenticatedDashboard } from "@/components/dashboard/AuthenticatedDashboard";
+import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
 import { createClient } from "@/lib/supabase/server";
-import { DashboardClient } from "./DashboardClient";
 
 async function DashboardContent() {
   await connection();
@@ -12,7 +12,7 @@ async function DashboardContent() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    return <GuestDashboard />;
   }
 
   const { data: profile } = await supabase
@@ -22,7 +22,7 @@ async function DashboardContent() {
     .maybeSingle();
 
   return (
-    <DashboardClient
+    <AuthenticatedDashboard
       userId={user.id}
       userEmail={user.email ?? "Signed-in user"}
       initialRole={profile?.role ?? null}
