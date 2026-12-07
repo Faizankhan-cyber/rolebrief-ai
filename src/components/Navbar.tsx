@@ -11,10 +11,19 @@ export function Navbar() {
           RoleBrief
         </Link>
 
-        <span className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 text-xs font-medium tracking-wide text-zinc-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-          In Development
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="hidden items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 text-xs font-medium tracking-wide text-zinc-300 sm:inline-flex">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+            In Development
+          </span>
+
+          <Link
+            href="/login"
+            className="rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-800"
+          >
+            Sign In
+          </Link>
+        </div>
       </div>
     </header>
   );

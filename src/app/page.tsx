@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SUPPORTED_ROLES } from "@/lib/roles";
 
 const HOW_IT_WORKS = [
@@ -43,6 +44,15 @@ export default function Home() {
             Signal without the noise. Concise AI releases, tooling shifts, and
             practical takeaways tailored to your role.
           </p>
+
+          <div className="mt-8 flex items-center justify-center">
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-zinc-950"
+            >
+              Get Started
+            </Link>
+          </div>
         </div>
 
         {/* Supported Roles */}
