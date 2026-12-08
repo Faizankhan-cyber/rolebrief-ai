@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SUPPORTED_ROLES } from "@/lib/roles";
+import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 import { SAMPLE_BRIEFINGS } from "@/lib/sample-briefings";
 import { createClient } from "@/lib/supabase/client";
 
@@ -31,6 +31,7 @@ export function AuthenticatedDashboard({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const activeRole = SUPPORTED_ROLES.find((r) => r.id === selectedRole) ?? null;
+  const activeAccent = getRoleAccent(activeRole?.id);
   const briefings = activeRole ? SAMPLE_BRIEFINGS[activeRole.id] ?? [] : [];
 
   useEffect(() => {
@@ -94,7 +95,13 @@ export function AuthenticatedDashboard({
               Personal Workspace
             </span>
             {activeRole ? (
-              <span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${activeAccent.badge}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${activeAccent.dot}`}
+                />
                 Active Role: {activeRole.label}
               </span>
             ) : (
@@ -172,6 +179,7 @@ export function AuthenticatedDashboard({
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {SUPPORTED_ROLES.map((role) => {
               const isSelected = selectedRole === role.id;
+              const accent = getRoleAccent(role.id);
 
               return (
                 <button
@@ -182,17 +190,25 @@ export function AuthenticatedDashboard({
                   onClick={() => handleSelectRole(role.id)}
                   className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-70 ${
                     isSelected
-                      ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/50"
-                      : "border-zinc-800/80 bg-zinc-950/50 hover:border-zinc-700 hover:bg-zinc-900/70"
+                      ? accent.cardActive
+                      : `border-zinc-800/80 bg-zinc-950/50 hover:bg-zinc-900/70 ${accent.cardHover}`
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white">
-                        {role.label}
-                      </h3>
+                      <div className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 rounded-full ${accent.dot}`}
+                        />
+                        <h3 className="text-sm font-semibold text-white">
+                          {role.label}
+                        </h3>
+                      </div>
                       {isSelected && (
-                        <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${accent.badge}`}
+                        >
                           Active
                         </span>
                       )}
@@ -254,7 +270,9 @@ export function AuthenticatedDashboard({
                 className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm"
               >
                 <div>
-                  <span className="inline-flex rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${activeAccent.badge}`}
+                  >
                     {activeRole.focusAreas[index] ?? activeRole.label}
                   </span>
 
@@ -264,13 +282,13 @@ export function AuthenticatedDashboard({
 
                   <div className="mt-4 space-y-3 text-xs leading-relaxed">
                     <div>
-                      <p className="font-medium uppercase tracking-wider text-zinc-400">
+                      <p className="font-semibold uppercase tracking-wider text-zinc-200">
                         What changed
                       </p>
                       <p className="mt-1 text-zinc-300">{card.whatChanged}</p>
                     </div>
                     <div>
-                      <p className="font-medium uppercase tracking-wider text-zinc-400">
+                      <p className="font-semibold uppercase tracking-wider text-indigo-300">
                         Why it matters
                       </p>
                       <p className="mt-1 text-zinc-400">{card.whyItMatters}</p>

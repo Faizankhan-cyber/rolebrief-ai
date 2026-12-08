@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SUPPORTED_ROLES } from "@/lib/roles";
+import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 import { SAMPLE_BRIEFINGS } from "@/lib/sample-briefings";
 
 const DEFAULT_ROLE_ID = SUPPORTED_ROLES[2]?.id ?? SUPPORTED_ROLES[0].id;
@@ -42,6 +42,7 @@ export function GuestDashboard() {
   const activeRole =
     SUPPORTED_ROLES.find((role) => role.id === activeRoleId) ??
     SUPPORTED_ROLES[0];
+  const activeAccent = getRoleAccent(activeRole.id);
   const sampleCards = SAMPLE_BRIEFINGS[activeRole.id] ?? [];
   const loginHref = `/login?role=${encodeURIComponent(activeRole.id)}`;
 
@@ -98,6 +99,7 @@ export function GuestDashboard() {
         >
           {SUPPORTED_ROLES.map((role) => {
             const isSelected = role.id === activeRole.id;
+            const accent = getRoleAccent(role.id);
 
             return (
               <button
@@ -105,12 +107,16 @@ export function GuestDashboard() {
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => handleSelectRole(role.id)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
                   isSelected
-                    ? "border-indigo-500 bg-indigo-500/15 text-indigo-200"
+                    ? accent.tabActive
                     : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${accent.dot}`}
+                />
                 {role.label}
               </button>
             );
@@ -126,7 +132,9 @@ export function GuestDashboard() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${activeAccent.badge}`}
+                  >
                     {activeRole.focusAreas[index] ?? activeRole.label}
                   </span>
                   <span className="text-[11px] font-medium text-zinc-400">
@@ -140,13 +148,13 @@ export function GuestDashboard() {
 
                 <div className="mt-4 space-y-3 text-xs leading-relaxed">
                   <div>
-                    <p className="font-medium uppercase tracking-wider text-zinc-400">
+                    <p className="font-semibold uppercase tracking-wider text-zinc-200">
                       What changed
                     </p>
                     <p className="mt-1 text-zinc-300">{card.whatChanged}</p>
                   </div>
                   <div>
-                    <p className="font-medium uppercase tracking-wider text-zinc-400">
+                    <p className="font-semibold uppercase tracking-wider text-indigo-300">
                       Why it matters
                     </p>
                     <p className="mt-1 text-zinc-400">{card.whyItMatters}</p>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SUPPORTED_ROLES } from "@/lib/roles";
+import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 
 const HOW_IT_WORKS = [
   {
@@ -70,32 +70,42 @@ export default function Home() {
             Supported Roles
           </h2>
           <div className="mt-5 grid grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
-            {SUPPORTED_ROLES.map((role) => (
-              <Link
-                key={role.id}
-                href={`/dashboard?role=${role.id}`}
-                className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:border-indigo-500/50 hover:bg-zinc-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-              >
-                <div>
-                  <h3 className="text-sm font-semibold text-white">
-                    {role.label}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                    {role.description}
-                  </p>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {role.focusAreas.map((area) => (
-                    <span
-                      key={area}
-                      className="rounded-full border border-zinc-800 bg-zinc-950/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300"
-                    >
-                      {area}
-                    </span>
-                  ))}
-                </div>
-              </Link>
-            ))}
+            {SUPPORTED_ROLES.map((role) => {
+              const accent = getRoleAccent(role.id);
+
+              return (
+                <Link
+                  key={role.id}
+                  href={`/dashboard?role=${role.id}`}
+                  className={`flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:bg-zinc-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${accent.cardHover}`}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${accent.dot}`}
+                      />
+                      <h3 className="text-sm font-semibold text-white">
+                        {role.label}
+                      </h3>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                      {role.description}
+                    </p>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {role.focusAreas.map((area) => (
+                      <span
+                        key={area}
+                        className="rounded-full border border-zinc-800 bg-zinc-950/70 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300"
+                      >
+                        {area}
+                      </span>
+                    ))}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
 
