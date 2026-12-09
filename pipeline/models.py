@@ -3,6 +3,15 @@ from datetime import datetime
 import json
 from pathlib import Path
 
+SUPPORTED_ROLES: tuple[str, ...] = (
+    "cloud-engineer",
+    "security-analyst",
+    "software-developer",
+    "data-ai-engineer",
+    "product-manager",
+    "student",
+)
+
 
 @dataclass(frozen=True)
 class FeedSource:
@@ -24,6 +33,20 @@ class RawArticle:
     published_at: datetime
     raw_summary: str
     category: str
+
+
+@dataclass(frozen=True)
+class CuratedBriefing:
+    """AI-curated, role-tagged briefing ready for storage in public.updates."""
+
+    title: str
+    source_name: str
+    source_url: str
+    published_at: datetime
+    roles: list[str]
+    summary: str
+    why_it_matters: str
+    action_item: str | None = None
 
 
 def load_sources(path: str | Path) -> list[FeedSource]:
