@@ -1,24 +1,37 @@
 import argparse
+from datetime import timezone
 import json
 import logging
-import sys
-from datetime import timezone
 from pathlib import Path
+import sys
+
+from dotenv import load_dotenv
+import httpx
 
 from pipeline.fetcher import fetch_all_feeds
 from pipeline.filters import apply_filters
-from pipeline.models import RawArticle, load_sources
+from pipeline.models import CuratedBriefing, RawArticle, load_sources
+from pipeline.storage import SupabaseStorage, briefing_to_row
+from pipeline.summarizer import summarize_articles
 
 logger = logging.getLogger("pipeline.main")
 
-DEFAULT_SOURCES_PATH = Path(__file__).resolve().parent / "sources.json"
+PACKAGE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = PACKAGE_DIR.parent
+DEFAULT_SOURCES_PATH = PACKAGE_DIR / "sources.json"
 SUMMARY_PREVIEW_LENGTH = 140
+
+
+def load_environment() -> None:
+    """Load local .env.local and .env without overriding existing environment variables."""
+    load_dotenv(REPO_ROOT / ".env.local", override=False)
+    load_dotenv(REPO_ROOT / ".env", override=False)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m pipeline.main",
-        description="RoleBrief news ingestion pipeline: fetch, clean, and filter RSS/Atom feeds.",
+        description="RoleBrief news ingestion pipeline: fetch, filter, summarize, and store briefings.",
     )
     parser.add_argument(
         "--sources",
@@ -39,6 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum articles to keep per source (default: 5).",
     )
     parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional cap on how many new filtered articles to process.",
+    )
+    parser.add_argument(
+        "--delay-seconds",
+        type=float,
+        default=12.5,
+        help="Seconds to pause between Gemini API calls (default: 12.5).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         default=False,
@@ -48,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--json",
         action="store_true",
         default=False,
-        help="Output filtered articles as formatted JSON instead of text.",
+        help="Output results as formatted JSON instead of text.",
     )
     parser.add_argument(
         "-v",
@@ -68,8 +93,8 @@ def configure_logging(verbose: bool) -> None:
         force=True,
     )
     if not verbose:
-        # httpx logs every request at INFO; keep normal runs readable.
         logging.getLogger("httpx").setLevel(logging.WARNING)
+        logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -107,13 +132,34 @@ def format_text(articles: list[RawArticle]) -> str:
     return "\n".join(lines).rstrip()
 
 
+def format_briefings_text(briefings: list[CuratedBriefing]) -> str:
+    if not briefings:
+        return "No curated briefings were saved."
+
+    lines: list[str] = []
+    for index, briefing in enumerate(briefings, start=1):
+        roles_str = ", ".join(briefing.roles)
+        lines.append(f"{index}. [{roles_str}] {briefing.title}")
+        lines.append(f"   {briefing.source_url}")
+        lines.append("")
+    return "\n".join(lines).rstrip()
+
+
+def _apply_limit(articles: list[RawArticle], limit: int | None) -> list[RawArticle]:
+    if limit is None:
+        return articles
+    return articles[: max(0, limit)]
+
+
 def run_pipeline(
     *,
     sources_path: Path,
     max_age_hours: int,
     max_per_source: int,
-    dry_run: bool,
-    as_json: bool,
+    limit: int | None = None,
+    delay_seconds: float = 12.5,
+    dry_run: bool = False,
+    as_json: bool = False,
 ) -> int:
     try:
         sources = load_sources(sources_path)
@@ -130,31 +176,91 @@ def run_pipeline(
     raw_articles = fetch_all_feeds(sources)
     logger.info("Fetched %d raw articles", len(raw_articles))
 
-    filtered = apply_filters(
-        raw_articles,
-        max_age_hours=max_age_hours,
-        max_per_source=max_per_source,
-    )
-    logger.info("%d articles remained after filtering", len(filtered))
-
-    if as_json:
-        print(json.dumps([article_to_dict(a) for a in filtered], indent=2, ensure_ascii=False))
-    else:
-        print(format_text(filtered))
-
     if dry_run:
-        logger.info("Dry run: skipping external AI and database services")
-    else:
-        logger.info(
-            "AI summarization and Supabase upsert are not wired yet (coming in Day 4); "
-            "printed %d filtered articles only",
-            len(filtered),
+        filtered = apply_filters(
+            raw_articles,
+            max_age_hours=max_age_hours,
+            max_per_source=max_per_source,
         )
+        filtered = _apply_limit(filtered, limit)
+        logger.info("%d articles remained after filtering (dry-run)", len(filtered))
 
-    return 0
+        if as_json:
+            print(
+                json.dumps(
+                    [article_to_dict(a) for a in filtered],
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            print(format_text(filtered))
+
+        logger.info("Dry run: skipping external AI and database services")
+        return 0
+
+    try:
+        with SupabaseStorage.from_env() as storage:
+            existing_urls = storage.get_existing_urls()
+            logger.info(
+                "Loaded %d existing URLs from public.updates",
+                len(existing_urls),
+            )
+
+            filtered = apply_filters(
+                raw_articles,
+                max_age_hours=max_age_hours,
+                max_per_source=max_per_source,
+                existing_urls=existing_urls,
+            )
+            filtered = _apply_limit(filtered, limit)
+
+            if not filtered:
+                logger.info("No new articles to summarize.")
+                if as_json:
+                    print("[]")
+                else:
+                    print("No new articles to summarize.")
+                return 0
+
+            logger.info(
+                "Summarizing %d new articles with Gemini (delay=%.1fs)",
+                len(filtered),
+                delay_seconds,
+            )
+            briefings = summarize_articles(filtered, delay_seconds=delay_seconds)
+
+            upserted = storage.upsert_briefings(briefings)
+            logger.info(
+                "Pipeline summary: fetched=%d, new_after_filter=%d, summarized=%d, upserted=%d",
+                len(raw_articles),
+                len(filtered),
+                len(briefings),
+                upserted,
+            )
+
+            if as_json:
+                print(
+                    json.dumps(
+                        [briefing_to_row(b) for b in briefings],
+                        indent=2,
+                        ensure_ascii=False,
+                    )
+                )
+            else:
+                print(format_briefings_text(briefings))
+
+            return 0
+    except ValueError as exc:
+        logger.error("Configuration error: %s", exc)
+        return 1
+    except httpx.HTTPError as exc:
+        logger.error("Supabase HTTP error: %s", exc)
+        return 1
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_environment()
     args = build_parser().parse_args(argv)
     configure_logging(args.verbose)
 
@@ -162,6 +268,8 @@ def main(argv: list[str] | None = None) -> int:
         sources_path=args.sources,
         max_age_hours=args.max_age_hours,
         max_per_source=args.max_per_source,
+        limit=args.limit,
+        delay_seconds=args.delay_seconds,
         dry_run=args.dry_run,
         as_json=args.json,
     )
