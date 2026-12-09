@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { BriefingCard } from "@/components/BriefingCard";
+import { DefaultRoleSwitcher } from "@/components/DefaultRoleSwitcher";
 import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
 import { RoleFilterBar } from "@/components/RoleFilterBar";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
@@ -120,17 +121,20 @@ async function DashboardContent({
           </p>
         </div>
 
-        {/* Metadata strip */}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-          <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300">
-            {updates.length} {updates.length === 1 ? "briefing" : "briefings"}
-          </span>
-          {lastUpdated && (
-            <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1">
-              Last updated{" "}
-              <span className="font-medium text-zinc-200">{lastUpdated}</span>
+        {/* Default role switcher + metadata strip */}
+        <div className="flex flex-col items-start gap-3 sm:items-end">
+          <DefaultRoleSwitcher currentRole={userRole ?? ""} />
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+            <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300">
+              {updates.length} {updates.length === 1 ? "briefing" : "briefings"}
             </span>
-          )}
+            {lastUpdated && (
+              <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1">
+                Last updated{" "}
+                <span className="font-medium text-zinc-200">{lastUpdated}</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
