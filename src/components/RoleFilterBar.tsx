@@ -4,7 +4,23 @@ import { SUPPORTED_ROLES, getRoleAccent, type RoleOption } from "@/lib/roles";
 export type RoleFilterBarProps = {
   activeRole: string;
   userRole: string | null;
+  view?: "feed" | "saved";
 };
+
+function buildRoleHref(
+  roleParam: string | null,
+  view: "feed" | "saved"
+): string {
+  const params = new URLSearchParams();
+  if (view === "saved") {
+    params.set("view", "saved");
+  }
+  if (roleParam) {
+    params.set("role", roleParam);
+  }
+  const queryString = params.toString();
+  return queryString ? `/dashboard?${queryString}` : "/dashboard";
+}
 
 const BASE_PILL_CLASSES =
   "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950";
@@ -12,7 +28,11 @@ const BASE_PILL_CLASSES =
 const INACTIVE_PILL_CLASSES =
   "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200";
 
-export function RoleFilterBar({ activeRole, userRole }: RoleFilterBarProps) {
+export function RoleFilterBar({
+  activeRole,
+  userRole,
+  view = "feed",
+}: RoleFilterBarProps) {
   const defaultRoleOption: RoleOption | null = userRole
     ? SUPPORTED_ROLES.find((role) => role.id === userRole) ?? null
     : null;
@@ -26,9 +46,7 @@ export function RoleFilterBar({ activeRole, userRole }: RoleFilterBarProps) {
   function renderRolePill(role: RoleOption, isUserDefault: boolean) {
     const isActive = activeRole === role.id;
     const accent = getRoleAccent(role.id);
-    const href = isUserDefault
-      ? "/dashboard"
-      : `/dashboard?role=${encodeURIComponent(role.id)}`;
+    const href = buildRoleHref(isUserDefault ? null : role.id, view);
 
     return (
       <Link
@@ -59,7 +77,7 @@ export function RoleFilterBar({ activeRole, userRole }: RoleFilterBarProps) {
         {defaultRoleOption && renderRolePill(defaultRoleOption, true)}
 
         <Link
-          href="/dashboard?role=all"
+          href={buildRoleHref("all", view)}
           aria-current={isAllActive ? "page" : undefined}
           className={`${BASE_PILL_CLASSES} ${
             isAllActive

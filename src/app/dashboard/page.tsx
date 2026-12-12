@@ -5,11 +5,15 @@ import { BriefingCard } from "@/components/BriefingCard";
 import { DefaultRoleSwitcher } from "@/components/DefaultRoleSwitcher";
 import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
 import { RoleFilterBar } from "@/components/RoleFilterBar";
+import { getBookmarkedBriefings, getUserBookmarkIds } from "@/lib/bookmarks";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { getBriefings, getLastUpdatedAt } from "@/lib/updates";
 
-type DashboardSearchParams = Promise<{ role?: string | string[] }>;
+type DashboardSearchParams = Promise<{
+  role?: string | string[];
+  view?: string | string[];
+}>;
 
 type DashboardPageProps = {
   searchParams: DashboardSearchParams;
@@ -73,10 +77,30 @@ async function DashboardContent({
       ? profile.role
       : null;
   const rawRole = typeof params.role === "string" ? params.role.trim() : null;
+  const validRawRole =
+    rawRole === "all" || (rawRole && VALID_ROLE_IDS.has(rawRole))
+      ? rawRole
+      : null;
   const activeRole = resolveActiveRole(rawRole, userRole);
 
-  const { updates, error } = await getBriefings({ role: activeRole });
+  const rawView = typeof params.view === "string" ? params.view.trim() : null;
+  const activeView: "feed" | "saved" = rawView === "saved" ? "saved" : "feed";
+
+  const [bookmarkIds, { updates, error }] = await Promise.all([
+    getUserBookmarkIds(user.id),
+    activeView === "saved"
+      ? getBookmarkedBriefings(user.id, { role: activeRole })
+      : getBriefings({ role: activeRole }),
+  ]);
+
   const lastUpdated = formatLastUpdated(getLastUpdatedAt(updates));
+
+  const feedTabHref = validRawRole
+    ? `/dashboard?role=${encodeURIComponent(validRawRole)}`
+    : "/dashboard";
+  const savedTabHref = validRawRole
+    ? `/dashboard?view=saved&role=${encodeURIComponent(validRawRole)}`
+    : "/dashboard?view=saved";
 
   const activeRoleOption =
     activeRole === "all"
@@ -138,8 +162,51 @@ async function DashboardContent({
         </div>
       </div>
 
-      {/* Role Filter Bar */}
-      <RoleFilterBar activeRole={activeRole} userRole={userRole} />
+      {/* View Tabs & Role Filter Bar */}
+      <div className="space-y-4">
+        <nav aria-label="Briefing views" className="w-full">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-1">
+            <Link
+              href={feedTabHref}
+              aria-current={activeView === "feed" ? "page" : undefined}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+                activeView === "feed"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <span>Briefings</span>
+            </Link>
+
+            <Link
+              href={savedTabHref}
+              aria-current={activeView === "saved" ? "page" : undefined}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+                activeView === "saved"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <span>Saved</span>
+              <span
+                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                  activeView === "saved"
+                    ? "bg-white/20 text-white"
+                    : "bg-zinc-800 text-zinc-300"
+                }`}
+              >
+                {bookmarkIds.size}
+              </span>
+            </Link>
+          </div>
+        </nav>
+
+        <RoleFilterBar
+          activeRole={activeRole}
+          userRole={userRole}
+          view={activeView}
+        />
+      </div>
 
       {/* Error State */}
       {error && (
@@ -152,7 +219,42 @@ async function DashboardContent({
       )}
 
       {/* Empty State */}
-      {!error && updates.length === 0 && (
+      {!error && updates.length === 0 && activeView === "saved" && (
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6 backdrop-blur-sm sm:p-8">
+          <h2 className="text-base font-semibold text-white">
+            {activeRole !== "all"
+              ? `No saved briefings for ${activeRoleOption ? activeRoleOption.label : "this role"} yet`
+              : "No saved briefings yet"}
+          </h2>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-400">
+            {activeRole !== "all"
+              ? `You haven't bookmarked any briefings tagged for ${activeRoleOption ? activeRoleOption.label : "this role"} yet. Switch to All Roles to see your other saved briefings, or browse the main feed.`
+              : "Click Save on any briefing in your feed to bookmark it here for quick reference later."}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            {activeRole !== "all" && (
+              <Link
+                href="/dashboard?view=saved&role=all"
+                className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+              >
+                All Roles
+              </Link>
+            )}
+            <Link
+              href="/dashboard"
+              className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+                activeRole !== "all"
+                  ? "border border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:border-zinc-600 hover:text-white"
+                  : "bg-indigo-600 text-white hover:bg-indigo-500"
+              }`}
+            >
+              Browse briefings
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {!error && updates.length === 0 && activeView === "feed" && (
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6 backdrop-blur-sm sm:p-8">
           <h2 className="text-base font-semibold text-white">
             No briefings yet for{" "}
@@ -178,13 +280,20 @@ async function DashboardContent({
 
       {/* Live Feed */}
       {!error && updates.length > 0 && (
-        <section aria-label="Curated AI briefings">
+        <section
+          aria-label={
+            activeView === "saved"
+              ? "Saved AI briefings"
+              : "Curated AI briefings"
+          }
+        >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {updates.map((update) => (
               <BriefingCard
                 key={update.id}
                 update={update}
                 activeRole={activeRole === "all" ? null : activeRole}
+                isBookmarked={bookmarkIds.has(update.id)}
               />
             ))}
           </div>
