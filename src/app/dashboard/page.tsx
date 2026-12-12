@@ -3,16 +3,24 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { BriefingCard } from "@/components/BriefingCard";
 import { DefaultRoleSwitcher } from "@/components/DefaultRoleSwitcher";
+import { FeedFilterControls } from "@/components/FeedFilterControls";
 import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
 import { RoleFilterBar } from "@/components/RoleFilterBar";
 import { getBookmarkedBriefings, getUserBookmarkIds } from "@/lib/bookmarks";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { getBriefings, getLastUpdatedAt } from "@/lib/updates";
+import {
+  filterBriefings,
+  getAvailableSources,
+  getBriefings,
+  getLastUpdatedAt,
+} from "@/lib/updates";
 
 type DashboardSearchParams = Promise<{
   role?: string | string[];
   view?: string | string[];
+  q?: string | string[];
+  source?: string | string[];
 }>;
 
 type DashboardPageProps = {
@@ -85,6 +93,10 @@ async function DashboardContent({
 
   const rawView = typeof params.view === "string" ? params.view.trim() : null;
   const activeView: "feed" | "saved" = rawView === "saved" ? "saved" : "feed";
+  const activeQuery = typeof params.q === "string" ? params.q.trim() : "";
+  const activeSource =
+    typeof params.source === "string" ? params.source.trim() : "";
+  const hasActiveFilters = Boolean(activeQuery || activeSource);
 
   const [bookmarkIds, { updates, error }] = await Promise.all([
     getUserBookmarkIds(user.id),
@@ -92,6 +104,12 @@ async function DashboardContent({
       ? getBookmarkedBriefings(user.id, { role: activeRole })
       : getBriefings({ role: activeRole }),
   ]);
+
+  const availableSources = getAvailableSources(updates);
+  const filteredUpdates = filterBriefings(updates, {
+    query: activeQuery,
+    source: activeSource,
+  });
 
   const lastUpdated = formatLastUpdated(getLastUpdatedAt(updates));
 
@@ -101,6 +119,18 @@ async function DashboardContent({
   const savedTabHref = validRawRole
     ? `/dashboard?view=saved&role=${encodeURIComponent(validRawRole)}`
     : "/dashboard?view=saved";
+
+  const clearFiltersParams = new URLSearchParams();
+  if (activeView === "saved") {
+    clearFiltersParams.set("view", "saved");
+  }
+  if (validRawRole) {
+    clearFiltersParams.set("role", validRawRole);
+  }
+  const clearFiltersQuery = clearFiltersParams.toString();
+  const clearFiltersHref = clearFiltersQuery
+    ? `/dashboard?${clearFiltersQuery}`
+    : "/dashboard";
 
   const activeRoleOption =
     activeRole === "all"
@@ -150,7 +180,9 @@ async function DashboardContent({
           <DefaultRoleSwitcher currentRole={userRole ?? ""} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
             <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300">
-              {updates.length} {updates.length === 1 ? "briefing" : "briefings"}
+              {hasActiveFilters
+                ? `Showing ${filteredUpdates.length} of ${updates.length} ${updates.length === 1 ? "briefing" : "briefings"}`
+                : `${updates.length} ${updates.length === 1 ? "briefing" : "briefings"}`}
             </span>
             {lastUpdated && (
               <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1">
@@ -206,6 +238,14 @@ async function DashboardContent({
           userRole={userRole}
           view={activeView}
         />
+
+        {!error && (updates.length > 0 || hasActiveFilters) && (
+          <FeedFilterControls
+            sources={availableSources}
+            initialQuery={activeQuery}
+            initialSource={activeSource}
+          />
+        )}
       </div>
 
       {/* Error State */}
@@ -278,8 +318,29 @@ async function DashboardContent({
         </div>
       )}
 
+      {/* Filtered Empty State */}
+      {!error && updates.length > 0 && filteredUpdates.length === 0 && (
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6 backdrop-blur-sm sm:p-8">
+          <h2 className="text-base font-semibold text-white">
+            No matching briefings
+          </h2>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-400">
+            No briefings match your current search or source filter. Try
+            adjusting your query or clearing the active filters.
+          </p>
+          <div className="mt-5">
+            <Link
+              href={clearFiltersHref}
+              className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+            >
+              Clear filters
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Live Feed */}
-      {!error && updates.length > 0 && (
+      {!error && filteredUpdates.length > 0 && (
         <section
           aria-label={
             activeView === "saved"
@@ -288,7 +349,7 @@ async function DashboardContent({
           }
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {updates.map((update) => (
+            {filteredUpdates.map((update) => (
               <BriefingCard
                 key={update.id}
                 update={update}

@@ -84,3 +84,65 @@ export function getLastUpdatedAt(updates: BriefingUpdate[]): string | null {
 
   return latestTimestamp;
 }
+
+export type FilterBriefingsOptions = {
+  query?: string | null;
+  source?: string | null;
+};
+
+export function getAvailableSources(updates: BriefingUpdate[]): string[] {
+  const uniqueSources = new Set<string>();
+
+  for (const update of updates) {
+    const source = update.source_name?.trim();
+    if (source) {
+      uniqueSources.add(source);
+    }
+  }
+
+  return Array.from(uniqueSources).sort((a, b) => a.localeCompare(b));
+}
+
+export function filterBriefings(
+  updates: BriefingUpdate[],
+  options?: FilterBriefingsOptions
+): BriefingUpdate[] {
+  const normalizedQuery = options?.query?.trim().toLowerCase() ?? "";
+  const normalizedSource = options?.source?.trim() ?? "";
+  const filterBySource =
+    normalizedSource.length > 0 && normalizedSource.toLowerCase() !== "all";
+  const normalizedSourceLower = normalizedSource.toLowerCase();
+
+  if (!normalizedQuery && !filterBySource) {
+    return updates;
+  }
+
+  return updates.filter((update) => {
+    if (filterBySource) {
+      const updateSource = update.source_name?.trim().toLowerCase() ?? "";
+      if (updateSource !== normalizedSourceLower) {
+        return false;
+      }
+    }
+
+    if (normalizedQuery) {
+      const haystack = [
+        update.title,
+        update.summary,
+        update.why_it_matters,
+        update.action_item ?? "",
+        update.source_name,
+      ];
+
+      const matchesQuery = haystack.some((field) =>
+        field.toLowerCase().includes(normalizedQuery)
+      );
+
+      if (!matchesQuery) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
