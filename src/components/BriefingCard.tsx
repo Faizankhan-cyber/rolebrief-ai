@@ -1,9 +1,11 @@
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 import type { BriefingUpdate } from "@/lib/updates";
 
 export type BriefingCardProps = {
   update: BriefingUpdate;
   activeRole?: string | null;
+  isBookmarked?: boolean;
 };
 
 const ROLE_LABELS = new Map(
@@ -29,7 +31,11 @@ function resolveRoleLabel(roleSlug: string): string {
   return ROLE_LABELS.get(roleSlug) ?? roleSlug;
 }
 
-export function BriefingCard({ update, activeRole = null }: BriefingCardProps) {
+export function BriefingCard({
+  update,
+  activeRole = null,
+  isBookmarked = false,
+}: BriefingCardProps) {
   const formattedDate = formatPublishedDate(update.published_at);
   const actionItem = update.action_item?.trim() || null;
 
@@ -118,8 +124,8 @@ export function BriefingCard({ update, activeRole = null }: BriefingCardProps) {
         )}
       </div>
 
-      {/* Footer link */}
-      <div className="mt-5 border-t border-zinc-800/60 pt-3.5">
+      {/* Footer actions */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/60 pt-3.5">
         <a
           href={update.source_url}
           target="_blank"
@@ -129,6 +135,7 @@ export function BriefingCard({ update, activeRole = null }: BriefingCardProps) {
           <span>Read original source</span>
           <span aria-hidden="true">↗</span>
         </a>
+        <BookmarkButton updateId={update.id} initialBookmarked={isBookmarked} />
       </div>
     </article>
   );
