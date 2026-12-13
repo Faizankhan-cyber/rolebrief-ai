@@ -14,15 +14,30 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://rolebrief-ai-project.vercel.app";
+const SITE_TITLE = "RoleBrief — AI-Curated Tech & Cloud Briefings by Role";
+const SITE_DESCRIPTION =
+  "Daily Gemini-curated tech, cloud, and cybersecurity briefings tailored to your engineering role — signal without the noise.";
+
 export const metadata: Metadata = {
-  title: "RoleBrief",
-  description:
-    "Curated role-based AI updates, model releases, and workflow insights tailored to your role.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_TITLE,
+    template: "%s | RoleBrief",
+  },
+  description: SITE_DESCRIPTION,
   openGraph: {
-    title: "RoleBrief",
-    description:
-      "Curated role-based AI updates, model releases, and workflow insights tailored to your role.",
     type: "website",
+    siteName: "RoleBrief",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 
