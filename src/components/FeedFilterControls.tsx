@@ -83,14 +83,14 @@ export function FeedFilterControls({
   }
 
   return (
-    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
       {/* Keyword Search */}
       <form
         onSubmit={handleSearchSubmit}
         role="search"
-        className="flex flex-1 items-center gap-2"
+        className="flex w-full min-w-0 flex-1 items-center gap-2"
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="briefings-search" className="sr-only">
             Search briefings
           </label>
@@ -114,21 +114,21 @@ export function FeedFilterControls({
             value={query}
             onChange={handleQueryChange}
             placeholder="Search titles, summaries, or sources..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-3 pl-9 text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors hover:border-zinc-700 focus-visible:border-indigo-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+            className="min-h-10 w-full rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-3 pl-9 text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors hover:border-zinc-700 focus-visible:border-indigo-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
           />
         </div>
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-800/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-700 hover:bg-zinc-800/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60"
         >
           Search
         </button>
       </form>
 
       {/* Source Filter + Reset */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 sm:flex-none">
+      <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center md:w-auto">
+        <div className="min-w-0 flex-1 sm:flex-none">
           <label htmlFor="briefings-source-filter" className="sr-only">
             Filter by source
           </label>
@@ -137,7 +137,7 @@ export function FeedFilterControls({
             value={initialSource}
             onChange={handleSourceChange}
             disabled={isPending}
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-medium text-zinc-100 transition-colors hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-40"
+            className="min-h-10 w-full min-w-0 max-w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-medium text-zinc-100 transition-colors hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-44"
           >
             <option value="" className="bg-zinc-950 text-zinc-100">
               All sources
@@ -167,9 +167,9 @@ export function FeedFilterControls({
             type="button"
             onClick={handleReset}
             disabled={isPending}
-            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/70 px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Clear
+            Clear filters
           </button>
         )}
       </div>

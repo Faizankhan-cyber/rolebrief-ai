@@ -40,11 +40,11 @@ export function DefaultRoleSwitcher({ currentRole }: DefaultRoleSwitcherProps) {
   }
 
   return (
-    <div className="flex flex-col items-start gap-1.5 sm:items-end">
-      <div className="flex items-center gap-2">
+    <div className="flex w-full min-w-0 flex-col items-start gap-1.5 sm:w-auto sm:items-end">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <label
           htmlFor="default-role-select"
-          className="text-xs font-medium text-zinc-400"
+          className="shrink-0 text-xs font-medium text-zinc-400"
         >
           Default role
         </label>
@@ -53,7 +53,7 @@ export function DefaultRoleSwitcher({ currentRole }: DefaultRoleSwitcherProps) {
           value={selectedRole}
           onChange={handleChange}
           disabled={isPending}
-          className="rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-10 min-w-0 max-w-full flex-1 rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-xs font-medium text-zinc-100 transition-colors hover:border-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
         >
           {selectedRole === "" && (
             <option value="" disabled>

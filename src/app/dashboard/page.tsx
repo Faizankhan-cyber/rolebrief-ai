@@ -142,7 +142,7 @@ async function DashboardContent({
     <div className="relative z-10 mx-auto w-full max-w-5xl space-y-8">
       {/* Workspace Header */}
       <div className="flex flex-col gap-4 border-b border-zinc-800/80 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
               Personal Workspace
@@ -153,7 +153,7 @@ async function DashboardContent({
               >
                 <span
                   aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${activeAccent.dot}`}
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${activeAccent.dot}`}
                 />
                 {activeRoleOption.label}
               </span>
@@ -169,14 +169,14 @@ async function DashboardContent({
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
             Signed in as{" "}
-            <span className="text-zinc-200">
+            <span className="break-all text-zinc-200">
               {user.email ?? "Signed-in user"}
             </span>
           </p>
         </div>
 
         {/* Default role switcher + metadata strip */}
-        <div className="flex flex-col items-start gap-3 sm:items-end">
+        <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:w-auto sm:items-end">
           <DefaultRoleSwitcher currentRole={userRole ?? ""} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
             <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300">
@@ -197,11 +197,11 @@ async function DashboardContent({
       {/* View Tabs & Role Filter Bar */}
       <div className="space-y-4">
         <nav aria-label="Briefing views" className="w-full">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-1">
+          <div className="flex w-full items-center gap-1 rounded-xl border border-zinc-800/90 bg-zinc-900/70 p-1 sm:inline-flex sm:w-auto">
             <Link
               href={feedTabHref}
               aria-current={activeView === "feed" ? "page" : undefined}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 sm:flex-none ${
                 activeView === "feed"
                   ? "bg-indigo-600 text-white shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -213,7 +213,7 @@ async function DashboardContent({
             <Link
               href={savedTabHref}
               aria-current={activeView === "saved" ? "page" : undefined}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 sm:flex-none ${
                 activeView === "saved"
                   ? "bg-indigo-600 text-white shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200"
@@ -275,14 +275,14 @@ async function DashboardContent({
             {activeRole !== "all" && (
               <Link
                 href="/dashboard?view=saved&role=all"
-                className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
               >
                 All Roles
               </Link>
             )}
             <Link
               href="/dashboard"
-              className={`inline-flex items-center justify-center rounded-xl px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
+              className={`inline-flex min-h-10 items-center justify-center rounded-xl px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 ${
                 activeRole !== "all"
                   ? "border border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:border-zinc-600 hover:text-white"
                   : "bg-indigo-600 text-white hover:bg-indigo-500"
@@ -309,7 +309,7 @@ async function DashboardContent({
             <div className="mt-5">
               <Link
                 href="/dashboard?role=all"
-                className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+                className="inline-flex min-h-10 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
               >
                 View all roles
               </Link>
@@ -331,7 +331,7 @@ async function DashboardContent({
           <div className="mt-5">
             <Link
               href={clearFiltersHref}
-              className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
             >
               Clear filters
             </Link>
@@ -341,13 +341,12 @@ async function DashboardContent({
 
       {/* Live Feed */}
       {!error && filteredUpdates.length > 0 && (
-        <section
-          aria-label={
-            activeView === "saved"
+        <section aria-labelledby="briefings-feed-heading">
+          <h2 id="briefings-feed-heading" className="sr-only">
+            {activeView === "saved"
               ? "Saved AI briefings"
-              : "Curated AI briefings"
-          }
-        >
+              : "Curated AI briefings"}
+          </h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {filteredUpdates.map((update) => (
               <BriefingCard
@@ -366,7 +365,7 @@ async function DashboardContent({
 
 export default function DashboardPage({ searchParams }: DashboardPageProps) {
   return (
-    <main className="relative flex flex-1 flex-col overflow-hidden bg-zinc-950 px-6 py-12 text-zinc-50 sm:py-16">
+    <main className="relative flex flex-1 flex-col overflow-hidden bg-zinc-950 px-4 py-10 text-zinc-50 sm:px-6 sm:py-16">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute top-1/4 left-1/2 -z-0 h-[420px] w-[640px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-500/10 blur-3xl"

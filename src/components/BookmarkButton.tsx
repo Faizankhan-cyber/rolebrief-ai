@@ -57,7 +57,7 @@ export function BookmarkButton({
         disabled={isPending}
         aria-pressed={isBookmarked}
         aria-label={isBookmarked ? "Remove bookmark" : "Save briefing"}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 ${
           isBookmarked
             ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:border-indigo-400/50 hover:bg-indigo-500/20"
             : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700 hover:text-white"

@@ -40,17 +40,17 @@ export function BriefingCard({
   const actionItem = update.action_item?.trim() || null;
 
   return (
-    <article className="flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:border-zinc-700/80 sm:p-6">
-      <div className="space-y-4">
+    <article className="flex min-w-0 flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 backdrop-blur-sm transition-colors hover:border-zinc-700/80 sm:p-6">
+      <div className="min-w-0 space-y-4">
         {/* Header row: source + published date */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+          <span className="inline-flex max-w-full items-center truncate rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
             {update.source_name}
           </span>
           {formattedDate && (
             <time
               dateTime={update.published_at}
-              className="text-xs text-zinc-400"
+              className="shrink-0 text-xs text-zinc-400"
             >
               {formattedDate}
             </time>
@@ -58,7 +58,7 @@ export function BriefingCard({
         </div>
 
         {/* Title */}
-        <h3 className="text-base font-semibold leading-snug text-white">
+        <h3 className="break-words text-base font-semibold leading-snug text-white">
           <a
             href={update.source_url}
             target="_blank"
@@ -97,7 +97,7 @@ export function BriefingCard({
         )}
 
         {/* Summary */}
-        <p className="text-sm leading-relaxed text-zinc-300">
+        <p className="break-words text-sm leading-relaxed text-zinc-300">
           {update.summary}
         </p>
 
@@ -106,7 +106,7 @@ export function BriefingCard({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">
             Why it matters
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+          <p className="mt-1 break-words text-xs leading-relaxed text-zinc-300">
             {update.why_it_matters}
           </p>
         </div>
@@ -117,7 +117,7 @@ export function BriefingCard({
             <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
               Action item
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-200">
+            <p className="mt-1 break-words text-xs leading-relaxed text-zinc-200">
               {actionItem}
             </p>
           </div>
@@ -130,7 +130,7 @@ export function BriefingCard({
           href={update.source_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded text-xs font-medium text-zinc-400 transition-colors hover:text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+          className="inline-flex min-h-10 items-center gap-1 rounded text-xs font-medium text-zinc-400 transition-colors hover:text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
         >
           <span>Read original source</span>
           <span aria-hidden="true">↗</span>
