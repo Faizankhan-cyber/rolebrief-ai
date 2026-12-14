@@ -1,4 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
+import {
+  normalizeLaunchType,
+  normalizePricingTier,
+  normalizeToolCategory,
+  type LaunchType,
+  type PricingTier,
+  type ToolCategory,
+} from "./tool-meta";
 
 export interface BriefingUpdate {
   id: string;
@@ -11,6 +19,11 @@ export interface BriefingUpdate {
   why_it_matters: string;
   action_item: string | null;
   created_at?: string;
+  tool_url: string | null;
+  pricing_tier: PricingTier;
+  tool_category: ToolCategory;
+  launch_type: LaunchType;
+  tagline: string | null;
 }
 
 export type GetBriefingsOptions = {
@@ -23,8 +36,60 @@ export type GetBriefingsResult = {
   error: string | null;
 };
 
-const UPDATES_SELECT =
-  "id, title, source_name, source_url, published_at, roles, summary, why_it_matters, action_item, created_at";
+export const BRIEFING_SELECT_COLUMNS =
+  "id, title, source_name, source_url, published_at, roles, summary, why_it_matters, action_item, created_at, tool_url, pricing_tier, tool_category, launch_type, tagline";
+
+function toNullableTrimmedString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function normalizeBriefingUpdate(row: unknown): BriefingUpdate | null {
+  if (!row || typeof row !== "object") {
+    return null;
+  }
+
+  const candidate = row as Record<string, unknown>;
+  if (
+    typeof candidate.id !== "string" ||
+    candidate.id.trim().length === 0 ||
+    typeof candidate.title !== "string" ||
+    candidate.title.trim().length === 0 ||
+    typeof candidate.source_url !== "string" ||
+    candidate.source_url.trim().length === 0 ||
+    !Array.isArray(candidate.roles)
+  ) {
+    return null;
+  }
+
+  return {
+    id: candidate.id,
+    title: candidate.title,
+    source_name:
+      typeof candidate.source_name === "string" ? candidate.source_name : "",
+    source_url: candidate.source_url,
+    published_at:
+      typeof candidate.published_at === "string" ? candidate.published_at : "",
+    roles: candidate.roles.filter(
+      (role): role is string => typeof role === "string"
+    ),
+    summary: typeof candidate.summary === "string" ? candidate.summary : "",
+    why_it_matters:
+      typeof candidate.why_it_matters === "string"
+        ? candidate.why_it_matters
+        : "",
+    action_item: toNullableTrimmedString(candidate.action_item),
+    ...(typeof candidate.created_at === "string"
+      ? { created_at: candidate.created_at }
+      : {}),
+    tool_url: toNullableTrimmedString(candidate.tool_url),
+    pricing_tier: normalizePricingTier(candidate.pricing_tier),
+    tool_category: normalizeToolCategory(candidate.tool_category),
+    launch_type: normalizeLaunchType(candidate.launch_type),
+    tagline: toNullableTrimmedString(candidate.tagline),
+  };
+}
 
 export async function getBriefings(
   options?: GetBriefingsOptions
@@ -36,7 +101,7 @@ export async function getBriefings(
 
     let query = supabase
       .from("updates")
-      .select(UPDATES_SELECT)
+      .select(BRIEFING_SELECT_COLUMNS)
       .order("published_at", { ascending: false })
       .limit(limit);
 
@@ -51,8 +116,16 @@ export async function getBriefings(
       return { updates: [], error: "Unable to load briefings right now." };
     }
 
+    const updates: BriefingUpdate[] = [];
+    for (const row of (data ?? []) as unknown[]) {
+      const normalized = normalizeBriefingUpdate(row);
+      if (normalized) {
+        updates.push(normalized);
+      }
+    }
+
     return {
-      updates: (data ?? []) as BriefingUpdate[],
+      updates,
       error: null,
     };
   } catch (err) {

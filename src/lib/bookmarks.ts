@@ -1,12 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
-import type {
-  BriefingUpdate,
-  GetBriefingsOptions,
-  GetBriefingsResult,
-} from "@/lib/updates";
-
-const BOOKMARKED_UPDATES_SELECT =
-  "id, title, source_name, source_url, published_at, roles, summary, why_it_matters, action_item, created_at";
+import {
+  BRIEFING_SELECT_COLUMNS,
+  normalizeBriefingUpdate,
+  type BriefingUpdate,
+  type GetBriefingsOptions,
+  type GetBriefingsResult,
+} from "./updates";
 
 interface BookmarkIdRow {
   update_id: string | null;
@@ -14,21 +13,7 @@ interface BookmarkIdRow {
 
 interface BookmarkWithUpdateRow {
   created_at: string;
-  updates: BriefingUpdate | BriefingUpdate[] | null;
-}
-
-function isValidBriefingUpdate(value: unknown): value is BriefingUpdate {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.id === "string" &&
-    typeof candidate.title === "string" &&
-    typeof candidate.source_url === "string" &&
-    Array.isArray(candidate.roles)
-  );
+  updates: unknown;
 }
 
 export async function getUserBookmarkIds(userId: string): Promise<Set<string>> {
@@ -73,7 +58,7 @@ export async function getBookmarkedBriefings(
 
     const { data, error } = await supabase
       .from("bookmarks")
-      .select(`created_at, updates (${BOOKMARKED_UPDATES_SELECT})`)
+      .select(`created_at, updates (${BRIEFING_SELECT_COLUMNS})`)
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -92,8 +77,9 @@ export async function getBookmarkedBriefings(
     const extracted: BriefingUpdate[] = [];
     for (const row of (data ?? []) as BookmarkWithUpdateRow[]) {
       const joined = Array.isArray(row.updates) ? row.updates[0] : row.updates;
-      if (isValidBriefingUpdate(joined)) {
-        extracted.push(joined);
+      const normalized = normalizeBriefingUpdate(joined);
+      if (normalized) {
+        extracted.push(normalized);
       }
     }
 
