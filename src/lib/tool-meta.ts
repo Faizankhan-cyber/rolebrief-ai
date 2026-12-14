@@ -1,0 +1,104 @@
+export const PRICING_TIERS = [
+  "free",
+  "freemium",
+  "open_source",
+  "paid",
+  "unknown",
+] as const;
+
+export type PricingTier = (typeof PRICING_TIERS)[number];
+
+export const TOOL_CATEGORIES = [
+  "coding",
+  "design",
+  "cloud_devops",
+  "security",
+  "data_ai",
+  "productivity",
+  "automation",
+  "other",
+] as const;
+
+export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
+
+export const LAUNCH_TYPES = [
+  "new_tool",
+  "major_release",
+  "open_source_drop",
+] as const;
+
+export type LaunchType = (typeof LAUNCH_TYPES)[number];
+
+export const PRICING_TIER_LABELS: Record<PricingTier, string> = {
+  free: "Free",
+  freemium: "Freemium",
+  open_source: "Open Source",
+  paid: "Paid",
+  unknown: "Unknown",
+};
+
+export const TOOL_CATEGORY_LABELS: Record<ToolCategory, string> = {
+  coding: "Coding",
+  design: "Design",
+  cloud_devops: "Cloud & DevOps",
+  security: "Security",
+  data_ai: "Data & AI",
+  productivity: "Productivity",
+  automation: "Automation",
+  other: "Other",
+};
+
+export const LAUNCH_TYPE_LABELS: Record<LaunchType, string> = {
+  new_tool: "New Tool",
+  major_release: "Major Release",
+  open_source_drop: "Open Source",
+};
+
+const PRICING_TIER_SET: ReadonlySet<string> = new Set(PRICING_TIERS);
+const TOOL_CATEGORY_SET: ReadonlySet<string> = new Set(TOOL_CATEGORIES);
+const LAUNCH_TYPE_SET: ReadonlySet<string> = new Set(LAUNCH_TYPES);
+
+export function normalizePricingTier(value: unknown): PricingTier {
+  if (typeof value !== "string") return "unknown";
+  const normalized = value.trim().toLowerCase();
+  return PRICING_TIER_SET.has(normalized)
+    ? (normalized as PricingTier)
+    : "unknown";
+}
+
+export function normalizeToolCategory(value: unknown): ToolCategory {
+  if (typeof value !== "string") return "other";
+  const normalized = value.trim().toLowerCase();
+  return TOOL_CATEGORY_SET.has(normalized)
+    ? (normalized as ToolCategory)
+    : "other";
+}
+
+export function normalizeLaunchType(value: unknown): LaunchType {
+  if (typeof value !== "string") return "new_tool";
+  const normalized = value.trim().toLowerCase();
+  return LAUNCH_TYPE_SET.has(normalized)
+    ? (normalized as LaunchType)
+    : "new_tool";
+}
+
+export function parsePricingFilter(
+  value: string | null | undefined,
+): PricingTier | "all" {
+  if (!value) return "all";
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "unknown") return "all";
+  return PRICING_TIER_SET.has(normalized)
+    ? (normalized as PricingTier)
+    : "all";
+}
+
+export function parseCategoryFilter(
+  value: string | null | undefined,
+): ToolCategory | "all" {
+  if (!value) return "all";
+  const normalized = value.trim().toLowerCase();
+  return TOOL_CATEGORY_SET.has(normalized)
+    ? (normalized as ToolCategory)
+    : "all";
+}
