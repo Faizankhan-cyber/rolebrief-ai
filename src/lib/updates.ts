@@ -1,8 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import {
+  PRICING_TIERS,
+  TOOL_CATEGORIES,
   normalizeLaunchType,
   normalizePricingTier,
   normalizeToolCategory,
+  parseCategoryFilter,
+  parsePricingFilter,
   type LaunchType,
   type PricingTier,
   type ToolCategory,
@@ -161,7 +165,14 @@ export function getLastUpdatedAt(updates: BriefingUpdate[]): string | null {
 export type FilterBriefingsOptions = {
   query?: string | null;
   source?: string | null;
+  pricing?: string | null;
+  category?: string | null;
 };
+
+export function getPrimaryToolUrl(update: BriefingUpdate): string {
+  const directUrl = update.tool_url?.trim();
+  return directUrl && directUrl.length > 0 ? directUrl : update.source_url;
+}
 
 export function getAvailableSources(updates: BriefingUpdate[]): string[] {
   const uniqueSources = new Set<string>();
@@ -176,6 +187,34 @@ export function getAvailableSources(updates: BriefingUpdate[]): string[] {
   return Array.from(uniqueSources).sort((a, b) => a.localeCompare(b));
 }
 
+export function getAvailableCategories(
+  updates: BriefingUpdate[]
+): ToolCategory[] {
+  const present = new Set<ToolCategory>();
+
+  for (const update of updates) {
+    present.add(update.tool_category);
+  }
+
+  return TOOL_CATEGORIES.filter((category) => present.has(category));
+}
+
+export function getAvailablePricingTiers(
+  updates: BriefingUpdate[]
+): PricingTier[] {
+  const present = new Set<PricingTier>();
+
+  for (const update of updates) {
+    if (update.pricing_tier !== "unknown") {
+      present.add(update.pricing_tier);
+    }
+  }
+
+  return PRICING_TIERS.filter(
+    (tier) => tier !== "unknown" && present.has(tier)
+  );
+}
+
 export function filterBriefings(
   updates: BriefingUpdate[],
   options?: FilterBriefingsOptions
@@ -186,7 +225,18 @@ export function filterBriefings(
     normalizedSource.length > 0 && normalizedSource.toLowerCase() !== "all";
   const normalizedSourceLower = normalizedSource.toLowerCase();
 
-  if (!normalizedQuery && !filterBySource) {
+  const pricing = parsePricingFilter(options?.pricing);
+  const filterByPricing = pricing !== "all";
+
+  const category = parseCategoryFilter(options?.category);
+  const filterByCategory = category !== "all";
+
+  if (
+    !normalizedQuery &&
+    !filterBySource &&
+    !filterByPricing &&
+    !filterByCategory
+  ) {
     return updates;
   }
 
@@ -198,9 +248,18 @@ export function filterBriefings(
       }
     }
 
+    if (filterByPricing && update.pricing_tier !== pricing) {
+      return false;
+    }
+
+    if (filterByCategory && update.tool_category !== category) {
+      return false;
+    }
+
     if (normalizedQuery) {
       const haystack = [
         update.title,
+        update.tagline ?? "",
         update.summary,
         update.why_it_matters,
         update.action_item ?? "",
