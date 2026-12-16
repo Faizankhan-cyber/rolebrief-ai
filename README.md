@@ -1,4 +1,4 @@
-# RoleBrief
+# RoleBrief (In Development)
 
 Daily Gemini-curated tech, cloud, and cybersecurity briefings tailored to your engineering role — signal without the noise.
 
