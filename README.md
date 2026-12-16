@@ -2,7 +2,7 @@
 
 Daily Gemini-curated tech, cloud, and cybersecurity briefings tailored to your engineering role — signal without the noise.
 
-**Live Application:** [https://rolebrief-ai-project.vercel.app](https://rolebrief-ai-project.vercel.app)
+**Live Application:** [https://rolebrief-ai.vercel.app](https://rolebrief-ai.vercel.app)
 
 ---
 
