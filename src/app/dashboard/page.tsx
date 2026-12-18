@@ -6,21 +6,39 @@ import { DefaultRoleSwitcher } from "@/components/DefaultRoleSwitcher";
 import { FeedFilterControls } from "@/components/FeedFilterControls";
 import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
 import { RoleFilterBar } from "@/components/RoleFilterBar";
+import { StreamTabs } from "@/components/StreamTabs";
 import { getBookmarkedBriefings, getUserBookmarkIds } from "@/lib/bookmarks";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import {
+  parseArchitectureFilter,
+  parseBooleanFilter,
+  parseCategoryFilter,
+  parsePricingFilter,
+  parseStreamFilter,
+} from "@/lib/tool-meta";
+import {
   filterBriefings,
+  getAvailableCategories,
+  getAvailablePricingTiers,
   getAvailableSources,
   getBriefings,
   getLastUpdatedAt,
 } from "@/lib/updates";
+import { getUpvoteSummary } from "@/lib/upvotes";
 
 type DashboardSearchParams = Promise<{
   role?: string | string[];
   view?: string | string[];
   q?: string | string[];
   source?: string | string[];
+  stream?: string | string[];
+  pricing?: string | string[];
+  category?: string | string[];
+  architecture?: string | string[];
+  byok?: string | string[];
+  local?: string | string[];
+  hideWrappers?: string | string[];
 }>;
 
 type DashboardPageProps = {
@@ -96,7 +114,38 @@ async function DashboardContent({
   const activeQuery = typeof params.q === "string" ? params.q.trim() : "";
   const activeSource =
     typeof params.source === "string" ? params.source.trim() : "";
-  const hasActiveFilters = Boolean(activeQuery || activeSource);
+  const activeStream = parseStreamFilter(
+    typeof params.stream === "string" ? params.stream : null
+  );
+  const activePricing = parsePricingFilter(
+    typeof params.pricing === "string" ? params.pricing : null
+  );
+  const activeCategory = parseCategoryFilter(
+    typeof params.category === "string" ? params.category : null
+  );
+  const activeArchitecture = parseArchitectureFilter(
+    typeof params.architecture === "string" ? params.architecture : null
+  );
+  const activeByok = parseBooleanFilter(
+    typeof params.byok === "string" ? params.byok : null
+  );
+  const activeLocal = parseBooleanFilter(
+    typeof params.local === "string" ? params.local : null
+  );
+  const activeHideWrappers = parseBooleanFilter(
+    typeof params.hideWrappers === "string" ? params.hideWrappers : null
+  );
+  const hasActiveFilters = Boolean(
+    activeQuery ||
+      activeSource ||
+      activeStream !== "all" ||
+      activePricing !== "all" ||
+      activeCategory !== "all" ||
+      activeArchitecture !== "all" ||
+      activeByok ||
+      activeLocal ||
+      activeHideWrappers
+  );
 
   const [bookmarkIds, { updates, error }] = await Promise.all([
     getUserBookmarkIds(user.id),
@@ -106,10 +155,24 @@ async function DashboardContent({
   ]);
 
   const availableSources = getAvailableSources(updates);
+  const availableCategories = getAvailableCategories(updates);
+  const availablePricingTiers = getAvailablePricingTiers(updates);
   const filteredUpdates = filterBriefings(updates, {
     query: activeQuery,
     source: activeSource,
+    stream: activeStream,
+    pricing: activePricing,
+    category: activeCategory,
+    architecture: activeArchitecture,
+    byok: activeByok,
+    local: activeLocal,
+    hideWrappers: activeHideWrappers,
   });
+
+  const upvoteSummary = await getUpvoteSummary(
+    user.id,
+    filteredUpdates.map((update) => update.id)
+  );
 
   const lastUpdated = formatLastUpdated(getLastUpdatedAt(updates));
 
@@ -165,7 +228,7 @@ async function DashboardContent({
           </div>
 
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Your RoleBrief Feed
+            Daily AI Tool Launches
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
             Signed in as{" "}
@@ -179,10 +242,10 @@ async function DashboardContent({
         <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:w-auto sm:items-end">
           <DefaultRoleSwitcher currentRole={userRole ?? ""} />
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-            <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300">
+            <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300 tabular-nums">
               {hasActiveFilters
-                ? `Showing ${filteredUpdates.length} of ${updates.length} ${updates.length === 1 ? "briefing" : "briefings"}`
-                : `${updates.length} ${updates.length === 1 ? "briefing" : "briefings"}`}
+                ? `Showing ${filteredUpdates.length} of ${updates.length} ${updates.length === 1 ? "tool" : "tools"}`
+                : `${updates.length} ${updates.length === 1 ? "tool" : "tools"}`}
             </span>
             {lastUpdated && (
               <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1">
@@ -207,7 +270,7 @@ async function DashboardContent({
                   : "text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <span>Briefings</span>
+              <span>Launches</span>
             </Link>
 
             <Link
@@ -221,7 +284,7 @@ async function DashboardContent({
             >
               <span>Saved</span>
               <span
-                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
                   activeView === "saved"
                     ? "bg-white/20 text-white"
                     : "bg-zinc-800 text-zinc-300"
@@ -233,17 +296,31 @@ async function DashboardContent({
           </div>
         </nav>
 
+        <StreamTabs
+          activeStream={activeStream}
+          activeRoleParam={validRawRole}
+          view={activeView}
+        />
+
         <RoleFilterBar
           activeRole={activeRole}
           userRole={userRole}
           view={activeView}
+          stream={activeStream === "all" ? null : activeStream}
         />
 
         {!error && (updates.length > 0 || hasActiveFilters) && (
           <FeedFilterControls
             sources={availableSources}
+            categories={availableCategories}
+            pricingTiers={availablePricingTiers}
             initialQuery={activeQuery}
             initialSource={activeSource}
+            initialPricing={activePricing}
+            initialCategory={activeCategory}
+            initialByok={activeByok}
+            initialLocal={activeLocal}
+            initialHideWrappers={activeHideWrappers}
           />
         )}
       </div>
@@ -354,6 +431,8 @@ async function DashboardContent({
                 update={update}
                 activeRole={activeRole === "all" ? null : activeRole}
                 isBookmarked={bookmarkIds.has(update.id)}
+                upvoteCount={upvoteSummary.counts[update.id] ?? 0}
+                isUpvoted={upvoteSummary.userUpvotedIds.has(update.id)}
               />
             ))}
           </div>
