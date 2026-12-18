@@ -90,3 +90,51 @@ export async function toggleBookmark(
   revalidatePath("/dashboard");
   return { bookmarked: shouldBookmark };
 }
+
+export async function toggleUpvote(
+  updateId: string,
+  shouldUpvote: boolean
+): Promise<{ upvoted?: boolean; error?: string }> {
+  const trimmedUpdateId = updateId.trim();
+  if (!UUID_REGEX.test(trimmedUpdateId)) {
+    return { error: "Invalid tool ID." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "You must be signed in to upvote tools." };
+  }
+
+  if (shouldUpvote) {
+    const { error } = await supabase.from("upvotes").upsert(
+      {
+        user_id: user.id,
+        update_id: trimmedUpdateId,
+      },
+      { onConflict: "user_id,update_id", ignoreDuplicates: true }
+    );
+
+    if (error) {
+      console.error("Failed to save upvote:", error.message);
+      return { error: "Couldn't update upvote. Please try again." };
+    }
+  } else {
+    const { error } = await supabase
+      .from("upvotes")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("update_id", trimmedUpdateId);
+
+    if (error) {
+      console.error("Failed to remove upvote:", error.message);
+      return { error: "Couldn't update upvote. Please try again." };
+    }
+  }
+
+  revalidatePath("/dashboard");
+  return { upvoted: shouldUpvote };
+}
