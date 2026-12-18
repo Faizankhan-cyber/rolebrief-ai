@@ -51,8 +51,27 @@ create table if not exists public.updates (
   tool_category text not null default 'other',
   launch_type text not null default 'new_tool',
   tagline text,
+  stream text not null default 'dev_tools',
+  architecture_type text not null default 'unknown',
+  underlying_model text,
+  supports_byok boolean not null default false,
+  supports_local boolean not null default false,
+  health_status text not null default 'active',
+  last_checked_at timestamptz,
+  repo_url text,
+  benchmark_prompt text,
+  benchmark_output text,
   constraint updates_pricing_tier_check
-    check (pricing_tier in ('free', 'freemium', 'open_source', 'paid', 'unknown')),
+    check (
+      pricing_tier in (
+        'free',
+        'free_api',
+        'freemium',
+        'open_source',
+        'paid',
+        'unknown'
+      )
+    ),
   constraint updates_tool_category_check
     check (
       tool_category in (
@@ -67,7 +86,20 @@ create table if not exists public.updates (
       )
     ),
   constraint updates_launch_type_check
-    check (launch_type in ('new_tool', 'major_release', 'open_source_drop'))
+    check (launch_type in ('new_tool', 'major_release', 'open_source_drop')),
+  constraint updates_stream_check
+    check (stream in ('dev_tools', 'ai_agents', 'study_productivity')),
+  constraint updates_architecture_type_check
+    check (
+      architecture_type in (
+        'native_model',
+        'open_source',
+        'api_wrapper',
+        'unknown'
+      )
+    ),
+  constraint updates_health_status_check
+    check (health_status in ('active', 'stale_90d', 'offline', 'unknown'))
 );
 
 create index if not exists idx_updates_roles
@@ -84,6 +116,15 @@ create index if not exists idx_updates_tool_category
 
 create index if not exists idx_updates_launch_type_published_at
   on public.updates (launch_type, published_at desc);
+
+create index if not exists idx_updates_stream_published_at
+  on public.updates (stream, published_at desc);
+
+create index if not exists idx_updates_architecture_type
+  on public.updates (architecture_type);
+
+create index if not exists idx_updates_health_status
+  on public.updates (health_status);
 
 alter table public.updates enable row level security;
 
@@ -134,6 +175,47 @@ create policy "Users can insert their own bookmarks"
 drop policy if exists "Users can delete their own bookmarks" on public.bookmarks;
 create policy "Users can delete their own bookmarks"
   on public.bookmarks
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- 4. Upvotes
+create table if not exists public.upvotes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  update_id uuid not null references public.updates (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (user_id, update_id)
+);
+
+create index if not exists idx_upvotes_update_id
+  on public.upvotes (update_id);
+
+create index if not exists idx_upvotes_user_id
+  on public.upvotes (user_id);
+
+alter table public.upvotes enable row level security;
+
+revoke all on public.upvotes from anon, authenticated;
+grant select, insert, delete on public.upvotes to authenticated;
+
+drop policy if exists "Authenticated users can read upvotes" on public.upvotes;
+create policy "Authenticated users can read upvotes"
+  on public.upvotes
+  for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Users can insert their own upvotes" on public.upvotes;
+create policy "Users can insert their own upvotes"
+  on public.upvotes
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users can delete their own upvotes" on public.upvotes;
+create policy "Users can delete their own upvotes"
+  on public.upvotes
   for delete
   to authenticated
   using ((select auth.uid()) = user_id);
