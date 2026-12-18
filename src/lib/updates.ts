@@ -2,14 +2,24 @@ import { createClient } from "@/lib/supabase/server";
 import {
   PRICING_TIERS,
   TOOL_CATEGORIES,
+  TOOL_STREAMS,
+  normalizeArchitectureType,
+  normalizeHealthStatus,
   normalizeLaunchType,
   normalizePricingTier,
   normalizeToolCategory,
+  normalizeToolStream,
+  parseArchitectureFilter,
+  parseBooleanFilter,
   parseCategoryFilter,
   parsePricingFilter,
+  parseStreamFilter,
+  type ArchitectureType,
+  type HealthStatus,
   type LaunchType,
   type PricingTier,
   type ToolCategory,
+  type ToolStream,
 } from "./tool-meta";
 
 export interface BriefingUpdate {
@@ -28,6 +38,16 @@ export interface BriefingUpdate {
   tool_category: ToolCategory;
   launch_type: LaunchType;
   tagline: string | null;
+  stream: ToolStream;
+  architecture_type: ArchitectureType;
+  underlying_model: string | null;
+  supports_byok: boolean;
+  supports_local: boolean;
+  health_status: HealthStatus;
+  last_checked_at: string | null;
+  repo_url: string | null;
+  benchmark_prompt: string | null;
+  benchmark_output: string | null;
 }
 
 export type GetBriefingsOptions = {
@@ -41,7 +61,7 @@ export type GetBriefingsResult = {
 };
 
 export const BRIEFING_SELECT_COLUMNS =
-  "id, title, source_name, source_url, published_at, roles, summary, why_it_matters, action_item, created_at, tool_url, pricing_tier, tool_category, launch_type, tagline";
+  "id, title, source_name, source_url, published_at, roles, summary, why_it_matters, action_item, created_at, tool_url, pricing_tier, tool_category, launch_type, tagline, stream, architecture_type, underlying_model, supports_byok, supports_local, health_status, last_checked_at, repo_url, benchmark_prompt, benchmark_output";
 
 function toNullableTrimmedString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -92,6 +112,16 @@ export function normalizeBriefingUpdate(row: unknown): BriefingUpdate | null {
     tool_category: normalizeToolCategory(candidate.tool_category),
     launch_type: normalizeLaunchType(candidate.launch_type),
     tagline: toNullableTrimmedString(candidate.tagline),
+    stream: normalizeToolStream(candidate.stream),
+    architecture_type: normalizeArchitectureType(candidate.architecture_type),
+    underlying_model: toNullableTrimmedString(candidate.underlying_model),
+    supports_byok: candidate.supports_byok === true,
+    supports_local: candidate.supports_local === true,
+    health_status: normalizeHealthStatus(candidate.health_status),
+    last_checked_at: toNullableTrimmedString(candidate.last_checked_at),
+    repo_url: toNullableTrimmedString(candidate.repo_url),
+    benchmark_prompt: toNullableTrimmedString(candidate.benchmark_prompt),
+    benchmark_output: toNullableTrimmedString(candidate.benchmark_output),
   };
 }
 
@@ -167,7 +197,19 @@ export type FilterBriefingsOptions = {
   source?: string | null;
   pricing?: string | null;
   category?: string | null;
+  stream?: string | null;
+  architecture?: string | null;
+  byok?: boolean | string | null;
+  local?: boolean | string | null;
+  hideWrappers?: boolean | string | null;
 };
+
+function resolveBooleanFilter(
+  value: boolean | string | null | undefined
+): boolean {
+  if (typeof value === "boolean") return value;
+  return parseBooleanFilter(value);
+}
 
 export function getPrimaryToolUrl(update: BriefingUpdate): string {
   const directUrl = update.tool_url?.trim();
@@ -215,6 +257,16 @@ export function getAvailablePricingTiers(
   );
 }
 
+export function getAvailableStreams(updates: BriefingUpdate[]): ToolStream[] {
+  const present = new Set<ToolStream>();
+
+  for (const update of updates) {
+    present.add(update.stream);
+  }
+
+  return TOOL_STREAMS.filter((stream) => present.has(stream));
+}
+
 export function filterBriefings(
   updates: BriefingUpdate[],
   options?: FilterBriefingsOptions
@@ -231,11 +283,26 @@ export function filterBriefings(
   const category = parseCategoryFilter(options?.category);
   const filterByCategory = category !== "all";
 
+  const stream = parseStreamFilter(options?.stream);
+  const filterByStream = stream !== "all";
+
+  const architecture = parseArchitectureFilter(options?.architecture);
+  const filterByArchitecture = architecture !== "all";
+
+  const filterByByok = resolveBooleanFilter(options?.byok);
+  const filterByLocal = resolveBooleanFilter(options?.local);
+  const filterHideWrappers = resolveBooleanFilter(options?.hideWrappers);
+
   if (
     !normalizedQuery &&
     !filterBySource &&
     !filterByPricing &&
-    !filterByCategory
+    !filterByCategory &&
+    !filterByStream &&
+    !filterByArchitecture &&
+    !filterByByok &&
+    !filterByLocal &&
+    !filterHideWrappers
   ) {
     return updates;
   }
@@ -256,6 +323,26 @@ export function filterBriefings(
       return false;
     }
 
+    if (filterByStream && update.stream !== stream) {
+      return false;
+    }
+
+    if (filterByArchitecture && update.architecture_type !== architecture) {
+      return false;
+    }
+
+    if (filterByByok && !update.supports_byok) {
+      return false;
+    }
+
+    if (filterByLocal && !update.supports_local) {
+      return false;
+    }
+
+    if (filterHideWrappers && update.architecture_type === "api_wrapper") {
+      return false;
+    }
+
     if (normalizedQuery) {
       const haystack = [
         update.title,
@@ -264,6 +351,7 @@ export function filterBriefings(
         update.why_it_matters,
         update.action_item ?? "",
         update.source_name,
+        update.underlying_model ?? "",
       ];
 
       const matchesQuery = haystack.some((field) =>
