@@ -1,6 +1,6 @@
 -- RoleBrief v2 Optional Local/Dev Seed Data
 -- OPTIONAL: Run this in a local or dev Supabase SQL Editor to test v2 AI tool
--- launch cards, badges, and pricing/category filters. Not required in production.
+-- launch cards, trust badges, streams, benchmarks, and filters. Not required in production.
 
 insert into public.updates (
   title,
@@ -15,6 +15,16 @@ insert into public.updates (
   pricing_tier,
   tool_category,
   launch_type,
+  stream,
+  architecture_type,
+  underlying_model,
+  supports_byok,
+  supports_local,
+  health_status,
+  last_checked_at,
+  repo_url,
+  benchmark_prompt,
+  benchmark_output,
   published_at
 )
 values
@@ -31,6 +41,16 @@ values
     'open_source',
     'coding',
     'open_source_drop',
+    'ai_agents',
+    'open_source',
+    'Qwen2.5-Coder-32B / BYOK',
+    true,
+    true,
+    'active',
+    now() - interval '1 hour',
+    'https://github.com/example-ai-tools/patchpilot-cli',
+    'Given a failing Vitest snapshot diff in src/lib/parser.test.ts, generate the minimal patch without touching unrelated exports.',
+    'Patched 1 file (src/lib/parser.ts, +3/-2 lines). Re-ran Vitest in container: 42/42 passing in 1.8s.',
     now() - interval '2 hours'
   ),
   (
@@ -46,6 +66,16 @@ values
     'freemium',
     'design',
     'new_tool',
+    'study_productivity',
+    'api_wrapper',
+    'Claude 3.7 Sonnet',
+    false,
+    false,
+    'active',
+    now() - interval '2 hours',
+    null,
+    'Turn a 3-bullet checkout retry PRD into empty, loading, success, and card-declined Tailwind wireframe states.',
+    'Generated 4 responsive component variants with ARIA live-region error announcements and copyable Figma auto-layout tokens.',
     now() - interval '4 hours'
   ),
   (
@@ -58,9 +88,19 @@ values
     'https://news.ycombinator.com/item?id=42091001',
     'https://kubewhisper.io',
     array['cloud-engineer'],
-    'free',
+    'free_api',
     'cloud_devops',
     'new_tool',
+    'dev_tools',
+    'open_source',
+    'Llama 3.3 70B / BYOK',
+    true,
+    true,
+    'active',
+    now() - interval '3 hours',
+    'https://github.com/example-ai-tools/kubewhisper',
+    'Diagnose why inference-worker pods in namespace prod-ml hit Exit Code 137 every 15 minutes.',
+    'Detected memory limit 4Gi vs. peak 5.2Gi during batch embedding warm-up; suggested raising limit to 6Gi and setting max_batch_size=32.',
     now() - interval '6 hours'
   ),
   (
@@ -76,6 +116,16 @@ values
     'paid',
     'security',
     'major_release',
+    'dev_tools',
+    'native_model',
+    'PromptShield Guard-8B',
+    true,
+    false,
+    'active',
+    now() - interval '2 hours',
+    null,
+    'Scan an incoming RAG chunk containing hidden markdown instructions attempting to exfiltrate system environment variables.',
+    'Blocked (confidence 0.99, latency 11ms): flagged indirect_prompt_injection + credential_exfiltration_attempt.',
     now() - interval '9 hours'
   ),
   (
@@ -91,6 +141,16 @@ values
     'open_source',
     'data_ai',
     'open_source_drop',
+    'dev_tools',
+    'open_source',
+    'Model-Agnostic / Local Ollama',
+    true,
+    true,
+    'active',
+    now() - interval '4 hours',
+    'https://github.com/example-ai-tools/evalbench-lite',
+    'Compare JSON schema adherence and p95 latency between gemini-2.5-flash and llama-3.3-8b across 50 extraction cases.',
+    'gemini-2.5-flash: 98.0% valid JSON, 410ms p95 | llama-3.3-8b (local): 92.0% valid JSON, 280ms p95.',
     now() - interval '12 hours'
   ),
   (
@@ -103,9 +163,19 @@ values
     'https://news.ycombinator.com/item?id=42091002',
     'https://relayflow.app',
     array['product-manager', 'data-ai-engineer'],
-    'freemium',
+    'free',
     'automation',
     'major_release',
+    'ai_agents',
+    'api_wrapper',
+    'GPT-4o / Gemini 2.5',
+    true,
+    false,
+    'active',
+    now() - interval '5 hours',
+    null,
+    'Summarize 12 merged PRs labeled user-facing into a 5-bullet Slack changelog with Linear ticket links and wait for PM approval.',
+    'Drafted 5 categorized bullets with ticket links and posted an interactive Approve / Edit Slack card.',
     now() - interval '16 hours'
   )
 on conflict (source_url) do nothing;
