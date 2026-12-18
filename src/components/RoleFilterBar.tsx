@@ -5,11 +5,13 @@ export type RoleFilterBarProps = {
   activeRole: string;
   userRole: string | null;
   view?: "feed" | "saved";
+  stream?: string | null;
 };
 
 function buildRoleHref(
   roleParam: string | null,
-  view: "feed" | "saved"
+  view: "feed" | "saved",
+  stream: string | null
 ): string {
   const params = new URLSearchParams();
   if (view === "saved") {
@@ -17,6 +19,9 @@ function buildRoleHref(
   }
   if (roleParam) {
     params.set("role", roleParam);
+  }
+  if (stream && stream !== "all") {
+    params.set("stream", stream);
   }
   const queryString = params.toString();
   return queryString ? `/dashboard?${queryString}` : "/dashboard";
@@ -32,6 +37,7 @@ export function RoleFilterBar({
   activeRole,
   userRole,
   view = "feed",
+  stream = null,
 }: RoleFilterBarProps) {
   const defaultRoleOption: RoleOption | null = userRole
     ? SUPPORTED_ROLES.find((role) => role.id === userRole) ?? null
@@ -46,7 +52,7 @@ export function RoleFilterBar({
   function renderRolePill(role: RoleOption, isUserDefault: boolean) {
     const isActive = activeRole === role.id;
     const accent = getRoleAccent(role.id);
-    const href = buildRoleHref(isUserDefault ? null : role.id, view);
+    const href = buildRoleHref(isUserDefault ? null : role.id, view, stream);
 
     return (
       <Link
@@ -77,7 +83,7 @@ export function RoleFilterBar({
         {defaultRoleOption && renderRolePill(defaultRoleOption, true)}
 
         <Link
-          href={buildRoleHref("all", view)}
+          href={buildRoleHref("all", view, stream)}
           aria-current={isAllActive ? "page" : undefined}
           className={`${BASE_PILL_CLASSES} ${
             isAllActive
