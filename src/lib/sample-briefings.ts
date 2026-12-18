@@ -1,146 +1,285 @@
+import type {
+  ArchitectureType,
+  PricingTier,
+  ToolStream,
+} from "@/lib/tool-meta";
+
 export type SampleBriefing = {
   title: string;
+  tagline: string;
   whatChanged: string;
   whyItMatters: string;
+  sourceName: string;
+  stream: ToolStream;
+  pricingTier: PricingTier;
+  architectureType: ArchitectureType;
+  supportsByok: boolean;
+  supportsLocal: boolean;
 };
 
 export const SAMPLE_BRIEFINGS: Record<string, SampleBriefing[]> = {
   "cloud-engineer": [
     {
-      title: "Managed GPU Autoscaling Adds Scale-to-Zero Cold Start Caching",
+      title: "KubeWhisper",
+      tagline: "Natural-language Kubernetes cost and crashloop diagnostics",
       whatChanged:
-        "Major cloud inference endpoints now snapshot model weights in regional NVMe tiers for sub-3s cold starts.",
+        "Connects read-only to your kubeconfig to explain OOMKills, idle GPU nodes, and autoscaler thrashing with copy-pasteable helm fixes.",
       whyItMatters:
-        "Cuts idle GPU spend on bursty internal AI services without keeping warm replicas running 24/7.",
+        "Cuts incident triage time and surfaces wasted GPU compute without installing heavy in-cluster agents.",
+      sourceName: "Show HN",
+      stream: "dev_tools",
+      pricingTier: "free_api",
+      architectureType: "open_source",
+      supportsByok: true,
+      supportsLocal: true,
     },
     {
-      title: "Kubernetes Gateway API Introduces Token-Aware LLM Routing",
+      title: "InfraDiff AI",
+      tagline: "Blast-radius explainer and cost estimator for Terraform plans",
       whatChanged:
-        "New inference extension plugins route requests based on prompt cache locality and queue depth.",
+        "Parses `terraform plan -json` in CI to highlight destructive replacements, IAM drift, and monthly cloud delta before merge.",
       whyItMatters:
-        "Reduces tail latency and duplicate KV-cache computation across multi-replica model deployments.",
+        "Catches misconfigured security groups and runaway NAT gateway bills during PR review.",
+      sourceName: "Product Hunt",
+      stream: "dev_tools",
+      pricingTier: "freemium",
+      architectureType: "api_wrapper",
+      supportsByok: true,
+      supportsLocal: false,
     },
     {
-      title: "AIOps Alert Correlation Moves to Structured Trace Summaries",
+      title: "ColdStartBench",
+      tagline: "Open-source benchmark suite for serverless GPU inference",
       whatChanged:
-        "Cloud observability platforms now group cascading pod failures into single root-cause incident briefs.",
+        "Measures regional weight-snapshotting, time-to-first-token, and scale-to-zero latency across Modal, RunPod, and Cloud Run.",
       whyItMatters:
-        "Shortens on-call triage by filtering out noisy downstream alerts during regional outages.",
+        "Gives platform teams reproducible latency numbers instead of vendor marketing claims.",
+      sourceName: "GitHub Trending",
+      stream: "dev_tools",
+      pricingTier: "open_source",
+      architectureType: "open_source",
+      supportsByok: false,
+      supportsLocal: true,
     },
   ],
   "security-analyst": [
     {
-      title: "OWASP Updates Top 10 for Agentic Tool-Calling Risks",
+      title: "PromptShield 3.0",
+      tagline: "Sub-15ms prompt injection firewall and PII redaction proxy",
       whatChanged:
-        "Added explicit guidance on indirect prompt injection through retrieved web pages, emails, and MCP tools.",
+        "Adds streaming tool-call policy enforcement and SOC 2 audit logs across OpenAI, Anthropic, and Gemini endpoints.",
       whyItMatters:
-        "Gives security teams a concrete checklist for sandboxing tool permissions before agents reach production.",
+        "Gives security teams one enforcement point to block indirect prompt injection and secret leakage.",
+      sourceName: "Product Hunt",
+      stream: "dev_tools",
+      pricingTier: "paid",
+      architectureType: "native_model",
+      supportsByok: true,
+      supportsLocal: false,
     },
     {
-      title: "Browser-Side Prompt & Secret Scanners Gain Zero-Latency Rules",
+      title: "MCPGuard CLI",
+      tagline: "Static permission auditor for Model Context Protocol servers",
       whatChanged:
-        "Enterprise DLP extensions now detect API keys and internal schemas before prompts leave corporate endpoints.",
+        "Scans local and remote MCP manifests for overly broad shell, filesystem, and credential scopes before rollout.",
       whyItMatters:
-        "Prevents accidental data leakage into third-party AI chat tools without blocking developer workflows.",
+        "Turns OWASP agentic tool-calling risks into an automated pre-commit check.",
+      sourceName: "GitHub Trending",
+      stream: "ai_agents",
+      pricingTier: "open_source",
+      architectureType: "open_source",
+      supportsByok: false,
+      supportsLocal: true,
     },
     {
-      title: "Automated SOC Triage Models Support Verifiable Query Citations",
+      title: "SIEMCopilot Trace",
+      tagline: "Verifiable incident summaries with exact log-line citations",
       whatChanged:
-        "Security copilots now attach exact SIEM query links and log line IDs to every incident summary.",
+        "Attaches clickable SIEM query links and raw event IDs to every AI-generated triage brief.",
       whyItMatters:
-        "Lets analysts audit AI-generated findings in seconds instead of trusting opaque summaries.",
+        "Lets analysts verify findings in seconds instead of trusting opaque chat summaries.",
+      sourceName: "Show HN",
+      stream: "ai_agents",
+      pricingTier: "freemium",
+      architectureType: "api_wrapper",
+      supportsByok: true,
+      supportsLocal: false,
     },
   ],
   "software-developer": [
     {
-      title: "Next.js & Edge Runtimes Standardize Streaming Tool-Call UI Hooks",
+      title: "PatchPilot CLI",
+      tagline: "Terminal agent that turns failing CI logs into minimal PR diffs",
       whatChanged:
-        "Updated AI SDK primitives simplify rendering typed partial tool outputs directly in React Server Components.",
+        "Inspects GitHub Actions failure traces, reproduces failing tests in an isolated container, and proposes targeted patches locally.",
       whyItMatters:
-        "Eliminates brittle custom SSE parsing when building responsive agentic interfaces.",
+        "Cuts triage time on flaky or broken pull requests while keeping proprietary code off third-party clouds.",
+      sourceName: "GitHub Trending",
+      stream: "ai_agents",
+      pricingTier: "open_source",
+      architectureType: "open_source",
+      supportsByok: true,
+      supportsLocal: true,
     },
     {
-      title: "Coding Agents Adopt Repo-Scoped Sandbox Verification",
+      title: "SchemaLock SDK",
+      tagline: "Zero-drift structured output validator for TypeScript LLM calls",
       whatChanged:
-        "CLI and IDE agents now run targeted lint and unit tests automatically before proposing final diffs.",
+        "Compiles Zod schemas into provider-native grammar constraints with automatic fallback retries across Gemini and Claude.",
       whyItMatters:
-        "Fewer broken imports and type errors reach code review.",
+        "Eliminates brittle JSON regex parsing in production API routes.",
+      sourceName: "Show HN",
+      stream: "dev_tools",
+      pricingTier: "free",
+      architectureType: "open_source",
+      supportsByok: true,
+      supportsLocal: true,
     },
     {
-      title: "Structured JSON Outputs Reach Near-Zero Schema Drift",
+      title: "DiffLens Studio",
+      tagline: "AI architecture reviewer for multi-file TypeScript pull requests",
       whatChanged:
-        "Latest flagship and mini models enforce strict JSON Schema constraints natively at decoding time.",
+        "Maps symbol call-graphs before commenting so review notes focus on breaking contracts instead of nitpicks.",
       whyItMatters:
-        "Removes defensive regex parsing and retry loops from backend LLM integrations.",
+        "Reduces noisy automated PR comments and highlights real regression risks.",
+      sourceName: "Product Hunt",
+      stream: "dev_tools",
+      pricingTier: "freemium",
+      architectureType: "api_wrapper",
+      supportsByok: true,
+      supportsLocal: false,
     },
   ],
   "data-ai-engineer": [
     {
-      title: "Hybrid BM25 + Dense Vector Retrieval Becomes Default in pgvector Stacks",
+      title: "EvalBench Lite",
+      tagline: "Local-first LLM evaluation runner with diffable CI reports",
       whatChanged:
-        "New indexing utilities combine lexical keyword scoring with quantized embeddings in a single SQL query.",
+        "Runs deterministic golden datasets and LLM-as-judge rubrics from a single YAML file with latency and cost diffs.",
       whyItMatters:
-        "Improves recall on exact IDs, acronyms, and domain terms where pure semantic search falls short.",
+        "Removes guesswork when swapping models or editing system prompts for RAG pipelines.",
+      sourceName: "GitHub Trending",
+      stream: "dev_tools",
+      pricingTier: "open_source",
+      architectureType: "open_source",
+      supportsByok: true,
+      supportsLocal: true,
     },
     {
-      title: "Small Reasoning Models Match Larger Baselines on Domain Evals",
+      title: "PgHybrid Indexer",
+      tagline: "One-command BM25 + quantized pgvector retrieval toolkit",
       whatChanged:
-        "Distilled 8B–14B models with test-time compute now rival 70B+ models on structured extraction benchmarks.",
+        "Combines lexical keyword scoring with binary-quantized embeddings inside a single Postgres query plan.",
       whyItMatters:
-        "Drops inference cost and latency by up to 5x for high-volume batch pipelines.",
+        "Improves recall on exact IDs and domain acronyms where pure vector search misses.",
+      sourceName: "Show HN",
+      stream: "dev_tools",
+      pricingTier: "open_source",
+      architectureType: "open_source",
+      supportsByok: false,
+      supportsLocal: true,
     },
     {
-      title: "CI-Native Prompt & RAG Regression Suites Gain Trace Diffing",
+      title: "TraceDiff Cloud",
+      tagline: "Separate retrieval vs. generation regressions on every PR",
       whatChanged:
-        "Eval runners now flag retrieval vs. generation regressions separately on every pull request.",
+        "Compares chunk recall and faithfulness scores side-by-side against your production baseline.",
       whyItMatters:
-        "Makes it clear whether a quality drop came from chunking changes or a model swap.",
+        "Pinpoints whether a quality drop came from chunking changes or a model update.",
+      sourceName: "Product Hunt",
+      stream: "ai_agents",
+      pricingTier: "free_api",
+      architectureType: "native_model",
+      supportsByok: true,
+      supportsLocal: false,
     },
   ],
   "product-manager": [
     {
-      title: "Per-Action Outcome Pricing Gains Traction Over Seat Licenses",
+      title: "FlowFrame Studio",
+      tagline: "Turn plain product specs into Figma-ready component states",
       whatChanged:
-        "Several B2B AI workflow vendors shifted from flat per-seat tiers to usage + resolved-task pricing.",
+        "Converts PRDs into responsive wireframes with loading, empty, and error states exportable to Figma and Tailwind.",
       whyItMatters:
-        "Signals how buyers expect AI features to tie directly to measurable time or cost savings.",
+        "Aligns PMs and engineers on edge-case UX before sprint engineering starts.",
+      sourceName: "Product Hunt",
+      stream: "study_productivity",
+      pricingTier: "freemium",
+      architectureType: "api_wrapper",
+      supportsByok: false,
+      supportsLocal: false,
     },
     {
-      title: "Inline Approval UX Replaces Full-Auto Agent Flows",
+      title: "RelayFlow 2.0",
+      tagline: "Human-in-the-loop AI workflow builder for Slack and Linear",
       whatChanged:
-        "Leading SaaS products are defaulting to human-in-the-loop diff previews for external actions.",
+        "Adds inline approval cards, structured JSON extraction, and scheduled changelog digests.",
       whyItMatters:
-        "Builds user trust faster and reduces costly undo/error-recovery support tickets.",
+        "Automates weekly release notes and triage without maintaining custom glue scripts.",
+      sourceName: "Show HN",
+      stream: "ai_agents",
+      pricingTier: "free",
+      architectureType: "api_wrapper",
+      supportsByok: true,
+      supportsLocal: false,
     },
     {
-      title: "Mini-Tier Models Unlock Always-On Free Feature Tiers",
+      title: "TokenUnit Calc",
+      tagline: "Interactive unit-economics planner for AI SaaS feature tiers",
       whatChanged:
-        "Another 40% drop in fast-tier token pricing makes real-time summarization viable for free users.",
+        "Models per-user margin across free, freemium, and BYOK tiers using live token pricing tables.",
       whyItMatters:
-        "Lets teams ship AI onboarding hooks without blowing unit economics.",
+        "Helps teams ship always-on AI onboarding hooks without blowing gross margin.",
+      sourceName: "Product Hunt",
+      stream: "study_productivity",
+      pricingTier: "free",
+      architectureType: "open_source",
+      supportsByok: false,
+      supportsLocal: true,
     },
   ],
   student: [
     {
-      title: "Open-Weight Coding & Reasoning Models Run Comfortably on 8GB Laptops",
+      title: "LocalTutor 8B",
+      tagline: "Offline-first coding and exam study companion for 8GB laptops",
       whatChanged:
-        "New 4-bit quantized checkpoints deliver fast local autocomplete and Q&A with zero API spend.",
+        "Runs 4-bit quantized reasoning checkpoints with interactive flashcards and zero API spend.",
       whyItMatters:
-        "Great for experimenting offline and building portfolio projects without rate limits.",
+        "Ideal for studying offline and building portfolio projects without rate limits.",
+      sourceName: "GitHub Trending",
+      stream: "study_productivity",
+      pricingTier: "open_source",
+      architectureType: "native_model",
+      supportsByok: false,
+      supportsLocal: true,
     },
     {
-      title: "Free-Tier Cloud Sandboxes Add One-Click Postgres + Vector Extensions",
+      title: "PaperMap Studio",
+      tagline: "Turn arXiv PDFs into cited concept graphs and quiz decks",
       whatChanged:
-        "Starter database plans now pre-enable pgvector and auth templates out of the box.",
+        "Extracts equations, baseline tables, and ablation takeaways with clickable page anchors.",
       whyItMatters:
-        "Lets students ship full-stack RAG and auth apps in a weekend.",
+        "Cuts literature review time in half while keeping every claim grounded in the source PDF.",
+      sourceName: "Product Hunt",
+      stream: "study_productivity",
+      pricingTier: "free_api",
+      architectureType: "api_wrapper",
+      supportsByok: true,
+      supportsLocal: false,
     },
     {
-      title: "Interactive Eval Playgrounds Open Source Benchmark Datasets",
+      title: "StarterRAG CLI",
+      tagline: "One-command Postgres + pgvector + Next.js portfolio starter",
       whatChanged:
-        "Community hubs released curated starter datasets for testing prompt engineering and RAG accuracy.",
+        "Scaffolds auth, RLS policies, and an eval dataset so students can ship full-stack AI apps in a weekend.",
       whyItMatters:
-        "Makes it easy to learn how real-world AI systems are measured beyond 'vibe checks'.",
+        "Teaches production evaluation habits instead of fragile notebook prototypes.",
+      sourceName: "Show HN",
+      stream: "dev_tools",
+      pricingTier: "free",
+      architectureType: "open_source",
+      supportsByok: true,
+      supportsLocal: true,
     },
   ],
 };
