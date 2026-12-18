@@ -22,22 +22,29 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - RoleBrief is a **100% Daily AI Tool Launch discovery platform by role**—focused on new AI tools, open-source drops, and major feature releases, **not** generic tech/blog news.
 - Supported role slugs (defined in `src/lib/roles.ts`): `cloud-engineer`, `security-analyst`, `software-developer`, `data-ai-engineer`, `product-manager`, `student`.
 
-### Database Schema (`public.updates`)
-Canonical schema lives in `supabase/schema.sql`, with incremental idempotent migrations in `supabase/migrations/` (including `supabase/migrations/20261214_add_tool_launch_metadata.sql`) and optional local/dev sample data in `supabase/seed_v2_tools.sql`.
+### Database Schema (`public.updates` & `public.upvotes`)
+Canonical schema lives in `supabase/schema.sql`, with incremental idempotent migrations in `supabase/migrations/` (`20261214_add_tool_launch_metadata.sql`, `20261215_add_trust_upvotes_benchmarks.sql`) and optional local/dev sample data in `supabase/seed_v2_tools.sql`.
 
-`public.updates` extends the v1 briefing columns (`id`, `title`, `summary`, `why_it_matters`, `action_item`, `source_name`, `source_url`, `roles`, `published_at`, `created_at`) with 5 v2 tool-launch columns:
+`public.updates` extends the v1 briefing columns (`id`, `title`, `summary`, `why_it_matters`, `action_item`, `source_name`, `source_url`, `roles`, `published_at`, `created_at`) with v2 tool-launch, trust, stream, health, and benchmark columns:
 - `tool_url` (`text`, nullable): Direct URL to try the tool; falls back to `source_url` via `getPrimaryToolUrl` when null/empty.
-- `pricing_tier` (`text not null default 'unknown'`, `CHECK` constraint `updates_pricing_tier_check`): `'free'`, `'freemium'`, `'open_source'`, `'paid'`, `'unknown'`.
-- `tool_category` (`text not null default 'other'`, `CHECK` constraint `updates_tool_category_check`): `'coding'`, `'design'`, `'cloud_devops'`, `'security'`, `'data_ai'`, `'productivity'`, `'automation'`, `'other'`.
-- `launch_type` (`text not null default 'new_tool'`, `CHECK` constraint `updates_launch_type_check`): `'new_tool'`, `'major_release'`, `'open_source_drop'`.
+- `pricing_tier` (`text not null default 'unknown'`, `updates_pricing_tier_check`): `'free'`, `'free_api'`, `'freemium'`, `'open_source'`, `'paid'`, `'unknown'`.
+- `tool_category` (`text not null default 'other'`, `updates_tool_category_check`): `'coding'`, `'design'`, `'cloud_devops'`, `'security'`, `'data_ai'`, `'productivity'`, `'automation'`, `'other'`.
+- `launch_type` (`text not null default 'new_tool'`, `updates_launch_type_check`): `'new_tool'`, `'major_release'`, `'open_source_drop'`.
 - `tagline` (`text`, nullable): Short one-line pitch displayed on tool cards and included in keyword search.
+- `stream` (`text not null default 'dev_tools'`, `updates_stream_check`): `'dev_tools'`, `'ai_agents'`, `'study_productivity'`.
+- `architecture_type` (`text not null default 'unknown'`, `updates_architecture_type_check`): `'native_model'`, `'open_source'`, `'api_wrapper'`, `'unknown'`.
+- `underlying_model` (`text`, nullable): Model powering the tool (included in keyword search).
+- `supports_byok` (`boolean not null default false`) and `supports_local` (`boolean not null default false`).
+- `health_status` (`text not null default 'active'`, `updates_health_status_check`): `'active'`, `'stale_90d'`, `'offline'`, `'unknown'`, paired with `last_checked_at` (`timestamptz`) and optional `repo_url` (`text`).
+- `benchmark_prompt` (`text`, nullable) and `benchmark_output` (`text`, nullable): Verified side-by-side output preview rendered by `BenchmarkPreview`.
 
-v2 btree indexes on `public.updates`: `idx_updates_pricing_tier`, `idx_updates_tool_category`, and `idx_updates_launch_type_published_at` (`(launch_type, published_at desc)`).
+`public.upvotes` stores community votes (`unique (user_id, update_id)`) with RLS allowing `authenticated` `SELECT` for count aggregation and per-user `(select auth.uid()) = user_id` `INSERT`/`DELETE`.
 
-### Data & Filtering Conventions
-- `src/lib/tool-meta.ts` is the **single source of truth** for `PRICING_TIERS`, `TOOL_CATEGORIES`, `LAUNCH_TYPES`, their display labels (`*_LABELS`), defensive normalizers (`normalizePricingTier`, `normalizeToolCategory`, `normalizeLaunchType`), and URL filter parsers (`parsePricingFilter`, `parseCategoryFilter`). Keep these values verbatim with the Postgres `CHECK` constraints.
-- `src/lib/updates.ts` exports `BRIEFING_SELECT_COLUMNS` and `normalizeBriefingUpdate`, which are shared by both `src/lib/updates.ts` (`getBriefings`) and `src/lib/bookmarks.ts` (`getBookmarkedBriefings`) so the main feed and Saved view stay in sync and legacy v1 rows normalize safely.
-- Pure filtering and URL helpers (`getAvailableSources`, `getAvailableCategories`, `getAvailablePricingTiers`, `filterBriefings`, `getPrimaryToolUrl`) live in `src/lib/updates.ts`.
+### Data, Actions & UI Conventions
+- `src/lib/tool-meta.ts` is the **single source of truth** for `PRICING_TIERS`, `TOOL_CATEGORIES`, `LAUNCH_TYPES`, `TOOL_STREAMS`, `ARCHITECTURE_TYPES`, `HEALTH_STATUSES`, their display labels (`*_LABELS`), defensive normalizers, and URL filter parsers. Keep these values verbatim with the Postgres `CHECK` constraints.
+- `src/lib/updates.ts` exports `BRIEFING_SELECT_COLUMNS` and `normalizeBriefingUpdate` (shared with `src/lib/bookmarks.ts`), plus pure filtering and URL helpers (`getAvailableSources`, `getAvailableCategories`, `getAvailablePricingTiers`, `getAvailableStreams`, `filterBriefings`, `getPrimaryToolUrl`).
+- `src/lib/upvotes.ts` (`getUpvoteSummary`) and `src/app/dashboard/actions.ts` (`toggleUpvote`, `toggleBookmark`, `updateDefaultRole`) handle server-side voting and bookmarks.
+- Key v2 UI components: `StreamTabs`, `RoleFilterBar`, `FeedFilterControls` (pricing/category/source + BYOK/Local/Hide-Wrappers toggles + `/` search shortcut), `BriefingCard`, `ToolTrustBadges`, `BenchmarkPreview`, and `UpvoteButton`.
 
 ### Pipeline Direction (Days 2–3)
 - `pipeline/` is pivoting from general RSS blogs to launch sources (**Product Hunt**, **Hacker News `Show HN`**, **Reddit maker feeds**, and **GitHub Trending**).
