@@ -6,7 +6,22 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from pipeline.models import CuratedBriefing, RawArticle, SUPPORTED_ROLES
+from pipeline.models import (
+    ARCHITECTURE_TYPES,
+    CuratedBriefing,
+    LAUNCH_TYPES,
+    PRICING_TIERS,
+    RawArticle,
+    SUPPORTED_ROLES,
+    TOOL_CATEGORIES,
+    TOOL_STREAMS,
+    normalize_architecture_type,
+    normalize_launch_type,
+    normalize_optional_url,
+    normalize_pricing_tier,
+    normalize_tool_category,
+    normalize_tool_stream,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -14,44 +29,116 @@ DEFAULT_MODEL = "gemini-3.8-flash"
 _SUPPORTED_ROLE_SET = frozenset(SUPPORTED_ROLES)
 
 SYSTEM_INSTRUCTION = (
-    "You are the editor for RoleBrief ('Signal without the noise'). "
-    "Analyze an incoming tech/AI article and produce a crisp, factual briefing "
-    "tagged for the most relevant professional roles.\n\n"
-    f"Allowed role slugs (use ONLY these exact strings): {', '.join(SUPPORTED_ROLES)}.\n\n"
+    "You are the strict launch gatekeeper and technical analyst for RoleBrief v2 "
+    "('Daily AI Tool Launches, Filtered by Role').\n"
+    "Analyze an incoming candidate item and determine whether it is a genuine AI tool launch, "
+    "open-source AI drop, or major feature release—NOT generic tech news, opinion essays, "
+    "funding announcements without a usable tool, or podcasts.\n\n"
+    f"Allowed role slugs (use ONLY these exact strings): {', '.join(SUPPORTED_ROLES)}.\n"
+    f"Allowed pricing_tier values: {', '.join(PRICING_TIERS)}.\n"
+    f"Allowed tool_category values: {', '.join(TOOL_CATEGORIES)}.\n"
+    f"Allowed launch_type values: {', '.join(LAUNCH_TYPES)}.\n"
+    f"Allowed stream values: {', '.join(TOOL_STREAMS)}.\n"
+    f"Allowed architecture_type values: {', '.join(ARCHITECTURE_TYPES)}.\n\n"
     "Rules:\n"
-    "- Select 1 to 3 role slugs that genuinely benefit from this update. "
-    "If the article is off-topic, purely promotional fluff, or irrelevant to all listed roles, "
-    "return an empty roles list [].\n"
-    "- 'summary': 1-2 factual sentences explaining what actually changed. No marketing hype.\n"
-    "- 'why_it_matters': 1-2 sentences explaining the practical impact for the selected roles.\n"
-    "- 'action_item': 1 concrete next step (or null if purely informational)."
+    "- Set 'is_tool_launch' to false and return empty roles [] if the item is generic news, "
+    "commentary, hiring, funding-only PR, or not an actionable AI tool/model/SDK release.\n"
+    "- Select 1 to 3 role slugs that genuinely benefit from this launch.\n"
+    "- 'tagline': crisp <= 110 char one-line pitch of what the tool does (no hype).\n"
+    "- 'summary': 1-2 factual sentences explaining what shipped and how it works.\n"
+    "- 'why_it_matters': 1-2 sentences explaining the practical workflow impact for the selected roles.\n"
+    "- 'action_item': 1 concrete 2-minute evaluation step (or null).\n"
+    "- Be brutally honest on 'architecture_type' (native_model vs open_source vs api_wrapper vs unknown), "
+    "'pricing_tier' (use 'free_api' for tools offering a generous free API tier), 'supports_byok', and 'supports_local'.\n"
+    "- Only populate 'benchmark_prompt' and 'benchmark_output' when the source includes a concrete example or benchmark; otherwise set both to null."
 )
 
 
 class BriefingLLMOutput(BaseModel):
+    is_tool_launch: bool = Field(
+        default=True,
+        description="True only if this item is a real AI tool launch, open-source drop, or major feature release.",
+    )
     roles: list[str] = Field(
         description="1-3 most relevant role slugs strictly from SUPPORTED_ROLES, or empty if off-topic."
     )
+    tagline: str | None = Field(
+        default=None,
+        description="Short one-line pitch for the tool card.",
+    )
     summary: str = Field(
-        description="Concise 1-2 sentence factual summary of what changed, no hype."
+        description="Concise 1-2 sentence factual summary of what shipped, no hype."
     )
     why_it_matters: str = Field(
         description="1-2 sentences explaining practical impact for those roles."
     )
     action_item: str | None = Field(
         default=None,
-        description="1 concrete next step, or null if purely informational.",
+        description="1 concrete 2-minute try-it step, or null if purely informational.",
+    )
+    tool_url: str | None = Field(
+        default=None,
+        description="Direct HTTPS URL to try the tool if distinct from source_url, else null.",
+    )
+    pricing_tier: str = Field(
+        default="unknown",
+        description="One of PRICING_TIERS.",
+    )
+    tool_category: str = Field(
+        default="other",
+        description="One of TOOL_CATEGORIES.",
+    )
+    launch_type: str = Field(
+        default="new_tool",
+        description="One of LAUNCH_TYPES.",
+    )
+    stream: str = Field(
+        default="dev_tools",
+        description="One of TOOL_STREAMS.",
+    )
+    architecture_type: str = Field(
+        default="unknown",
+        description="One of ARCHITECTURE_TYPES.",
+    )
+    underlying_model: str | None = Field(
+        default=None,
+        description="Underlying foundation model name if disclosed, else null.",
+    )
+    supports_byok: bool = Field(
+        default=False,
+        description="True if users can bring their own API key.",
+    )
+    supports_local: bool = Field(
+        default=False,
+        description="True if the tool runs locally or self-hosted.",
+    )
+    repo_url: str | None = Field(
+        default=None,
+        description="GitHub/source repository HTTPS URL if open source, else null.",
+    )
+    benchmark_prompt: str | None = Field(
+        default=None,
+        description="Optional concrete evaluation prompt if verifiable from the launch.",
+    )
+    benchmark_output: str | None = Field(
+        default=None,
+        description="Optional concrete verified output paired with benchmark_prompt.",
     )
 
 
 def _build_article_prompt(article: RawArticle) -> str:
-    return (
-        f"Title: {article.title}\n"
-        f"Source: {article.source_name}\n"
-        f"Category: {article.category}\n"
-        f"URL: {article.source_url}\n"
-        f"Summary: {article.raw_summary or '(none provided)'}"
-    )
+    lines = [
+        f"Title: {article.title}",
+        f"Source: {article.source_name}",
+        f"Category: {article.category}",
+        f"URL: {article.source_url}",
+    ]
+    if article.tool_url:
+        lines.append(f"Direct Tool URL: {article.tool_url}")
+    if article.repo_url:
+        lines.append(f"Repository URL: {article.repo_url}")
+    lines.append(f"Summary: {article.raw_summary or '(none provided)'}")
+    return "\n".join(lines)
 
 
 def _validate_roles(raw_roles: list[str]) -> list[str]:
@@ -67,13 +154,20 @@ def _validate_roles(raw_roles: list[str]) -> list[str]:
     return valid
 
 
+def _clean_optional_text(value: str | None) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    return cleaned if cleaned else None
+
+
 def summarize_article(
     article: RawArticle,
     client: genai.Client,
     *,
     model: str = DEFAULT_MODEL,
 ) -> CuratedBriefing | None:
-    """Summarize and role-tag one RawArticle using Gemini structured output."""
+    """Gatekeep, analyze, and role-tag one RawArticle using Gemini structured output."""
     try:
         response = client.models.generate_content(
             model=model,
@@ -102,6 +196,13 @@ def summarize_article(
         )
         return None
 
+    if not parsed.is_tool_launch:
+        logger.info(
+            "Skipping non-launch candidate rejected by gatekeeper: '%s'",
+            article.title,
+        )
+        return None
+
     valid_roles = _validate_roles(parsed.roles)
     if not valid_roles:
         logger.info(
@@ -119,9 +220,22 @@ def summarize_article(
         )
         return None
 
-    action_item = parsed.action_item.strip() if parsed.action_item else None
-    if action_item == "":
-        action_item = None
+    action_item = _clean_optional_text(parsed.action_item)
+    tagline = _clean_optional_text(parsed.tagline)
+    underlying_model = _clean_optional_text(parsed.underlying_model)
+
+    tool_url = normalize_optional_url(parsed.tool_url) or normalize_optional_url(
+        article.tool_url
+    )
+    repo_url = normalize_optional_url(parsed.repo_url) or normalize_optional_url(
+        article.repo_url
+    )
+
+    benchmark_prompt = _clean_optional_text(parsed.benchmark_prompt)
+    benchmark_output = _clean_optional_text(parsed.benchmark_output)
+    if not (benchmark_prompt and benchmark_output):
+        benchmark_prompt = None
+        benchmark_output = None
 
     return CuratedBriefing(
         title=article.title,
@@ -132,6 +246,19 @@ def summarize_article(
         summary=summary,
         why_it_matters=why_it_matters,
         action_item=action_item,
+        tool_url=tool_url,
+        pricing_tier=normalize_pricing_tier(parsed.pricing_tier),
+        tool_category=normalize_tool_category(parsed.tool_category),
+        launch_type=normalize_launch_type(parsed.launch_type),
+        tagline=tagline,
+        stream=normalize_tool_stream(parsed.stream),
+        architecture_type=normalize_architecture_type(parsed.architecture_type),
+        underlying_model=underlying_model,
+        supports_byok=bool(parsed.supports_byok),
+        supports_local=bool(parsed.supports_local),
+        repo_url=repo_url,
+        benchmark_prompt=benchmark_prompt,
+        benchmark_output=benchmark_output,
     )
 
 

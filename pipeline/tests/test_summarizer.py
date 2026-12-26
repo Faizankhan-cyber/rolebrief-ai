@@ -196,3 +196,87 @@ def test_summarize_articles_raises_when_api_key_missing(monkeypatch):
 
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         summarize_articles([make_article()])
+
+
+def test_summarize_article_rejects_non_launch_via_gatekeeper(caplog):
+    output = BriefingLLMOutput(
+        is_tool_launch=False,
+        roles=["software-developer"],
+        summary="Opinion essay about AI regulation.",
+        why_it_matters="General policy discussion.",
+    )
+    client = make_mock_client(parsed=output)
+
+    with caplog.at_level(logging.INFO, logger="pipeline.summarizer"):
+        result = summarize_article(make_article(title="Policy Opinion Essay"), client)
+
+    assert result is None
+    assert "gatekeeper" in caplog.text
+
+
+def test_summarize_article_maps_and_normalizes_v2_tool_metadata():
+    output = BriefingLLMOutput(
+        is_tool_launch=True,
+        roles=["software-developer", "cloud-engineer"],
+        tagline="  Terminal agent for CI patch generation  ",
+        summary="Generates minimal container-tested diffs from failed GitHub Actions logs.",
+        why_it_matters="Cuts flaky CI debugging time locally.",
+        action_item="Run npx patchpilot --dry-run on a failed PR.",
+        tool_url="https://patchpilot.dev",
+        pricing_tier="OPEN_SOURCE",
+        tool_category="Coding",
+        launch_type="open_source_drop",
+        stream="ai_agents",
+        architecture_type="open_source",
+        underlying_model="  Qwen3-Coder 32B  ",
+        supports_byok=True,
+        supports_local=True,
+        repo_url="javascript:alert(1)",
+        benchmark_prompt="Fix failing pytest assertion in test_auth.py",
+        benchmark_output="Patched token expiry check; 18/18 tests passing in 4.2s",
+    )
+    client = make_mock_client(parsed=output)
+    article = RawArticle(
+        title="PatchPilot CLI",
+        source_name="Show HN",
+        source_url="https://news.ycombinator.com/item?id=123",
+        published_at=PUBLISHED_AT,
+        raw_summary="Open-source CI patch agent",
+        category="launch-directory",
+        tool_url="https://fallback.example.com",
+        repo_url="https://github.com/acme/patchpilot",
+    )
+
+    result = summarize_article(article, client)
+    assert result is not None
+    assert result.tagline == "Terminal agent for CI patch generation"
+    assert result.tool_url == "https://patchpilot.dev"
+    assert result.repo_url == "https://github.com/acme/patchpilot"
+    assert result.pricing_tier == "open_source"
+    assert result.tool_category == "coding"
+    assert result.launch_type == "open_source_drop"
+    assert result.stream == "ai_agents"
+    assert result.architecture_type == "open_source"
+    assert result.underlying_model == "Qwen3-Coder 32B"
+    assert result.supports_byok is True
+    assert result.supports_local is True
+    assert result.benchmark_prompt == "Fix failing pytest assertion in test_auth.py"
+    assert result.benchmark_output == "Patched token expiry check; 18/18 tests passing in 4.2s"
+
+
+def test_summarize_article_clears_incomplete_benchmark_pair():
+    output = BriefingLLMOutput(
+        is_tool_launch=True,
+        roles=["data-ai-engineer"],
+        summary="Ships hybrid vector index.",
+        why_it_matters="Improves recall.",
+        benchmark_prompt="Run hybrid search query",
+        benchmark_output="   ",
+    )
+    client = make_mock_client(parsed=output)
+
+    result = summarize_article(make_article(), client)
+    assert result is not None
+    assert result.benchmark_prompt is None
+    assert result.benchmark_output is None
+
