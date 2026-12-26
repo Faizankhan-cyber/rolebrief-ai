@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { BenchmarkPreview } from "@/components/BenchmarkPreview";
 import { BookmarkButton } from "@/components/BookmarkButton";
+import { ShareToolButton } from "@/components/ShareToolButton";
 import { ToolTrustBadges } from "@/components/ToolTrustBadges";
 import { UpvoteButton } from "@/components/UpvoteButton";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
@@ -198,6 +200,13 @@ export function BriefingCard({
             </svg>
           </a>
 
+          <Link
+            href={`/tools/${update.id}`}
+            className="inline-flex min-h-10 items-center rounded text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+          >
+            Details
+          </Link>
+
           {hasDistinctSourceUrl && (
             <a
               href={update.source_url}
@@ -222,6 +231,11 @@ export function BriefingCard({
         </div>
 
         <div className="flex items-center gap-2">
+          <ShareToolButton
+            toolId={update.id}
+            toolTitle={update.title}
+            compact
+          />
           <UpvoteButton
             updateId={update.id}
             initialUpvoted={isUpvoted}
