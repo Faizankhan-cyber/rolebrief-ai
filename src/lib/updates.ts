@@ -294,10 +294,7 @@ function resolveBooleanFilter(
   return parseBooleanFilter(value);
 }
 
-export function getPrimaryToolUrl(update: BriefingUpdate): string {
-  const directUrl = update.tool_url?.trim();
-  return directUrl && directUrl.length > 0 ? directUrl : update.source_url;
-}
+export { getPrimaryToolUrl } from "./tool-meta";
 
 export function getAvailableSources(updates: BriefingUpdate[]): string[] {
   const uniqueSources = new Set<string>();

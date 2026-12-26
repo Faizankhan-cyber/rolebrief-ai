@@ -5,8 +5,9 @@ import {
   ARCHITECTURE_TYPE_LABELS,
   PRICING_TIER_LABELS,
   TOOL_STREAM_LABELS,
+  getPrimaryToolUrl,
 } from "@/lib/tool-meta";
-import { getPrimaryToolUrl, type BriefingUpdate } from "@/lib/updates";
+import type { BriefingUpdate } from "@/lib/updates";
 
 export type ExportStackButtonProps = {
   updates: BriefingUpdate[];

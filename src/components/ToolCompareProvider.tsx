@@ -14,8 +14,9 @@ import {
   PRICING_TIER_LABELS,
   TOOL_CATEGORY_LABELS,
   TOOL_STREAM_LABELS,
+  getPrimaryToolUrl,
 } from "@/lib/tool-meta";
-import { getPrimaryToolUrl, type BriefingUpdate } from "@/lib/updates";
+import type { BriefingUpdate } from "@/lib/updates";
 
 const MAX_COMPARE_ITEMS = 3;
 

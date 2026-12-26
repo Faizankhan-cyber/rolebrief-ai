@@ -41,16 +41,18 @@ Canonical schema lives in `supabase/schema.sql`, with incremental idempotent mig
 `public.upvotes` stores community votes (`unique (user_id, update_id)`) with RLS allowing `authenticated` `SELECT` for count aggregation and per-user `(select auth.uid()) = user_id` `INSERT`/`DELETE`.
 
 ### Data, Actions & UI Conventions
-- `src/lib/tool-meta.ts` is the **single source of truth** for `PRICING_TIERS`, `TOOL_CATEGORIES`, `LAUNCH_TYPES`, `TOOL_STREAMS`, `ARCHITECTURE_TYPES`, `HEALTH_STATUSES`, their display labels (`*_LABELS`), defensive normalizers, and URL filter parsers. Keep these values verbatim with the Postgres `CHECK` constraints.
-- `src/lib/updates.ts` exports `BRIEFING_SELECT_COLUMNS` and `normalizeBriefingUpdate` (shared with `src/lib/bookmarks.ts`), plus pure filtering and URL helpers (`getAvailableSources`, `getAvailableCategories`, `getAvailablePricingTiers`, `getAvailableStreams`, `filterBriefings`, `getPrimaryToolUrl`).
-- `src/lib/upvotes.ts` (`getUpvoteSummary`) and `src/app/dashboard/actions.ts` (`toggleUpvote`, `toggleBookmark`, `updateDefaultRole`) handle server-side voting and bookmarks.
-- Key v2 UI components: `StreamTabs`, `RoleFilterBar`, `FeedFilterControls` (pricing/category/source + BYOK/Local/Hide-Wrappers toggles + `/` search shortcut), `BriefingCard`, `ToolTrustBadges`, `BenchmarkPreview`, and `UpvoteButton`.
+- `src/lib/tool-meta.ts` is the **single source of truth** for `PRICING_TIERS`, `TOOL_CATEGORIES`, `LAUNCH_TYPES`, `TOOL_STREAMS`, `ARCHITECTURE_TYPES`, `HEALTH_STATUSES`, `FEED_SORT_OPTIONS`, their display labels (`*_LABELS`), defensive normalizers, and URL filter parsers. Keep these values verbatim with the Postgres `CHECK` constraints.
+- `src/lib/updates.ts` exports `BRIEFING_SELECT_COLUMNS`, `normalizeBriefingUpdate` (shared with `src/lib/bookmarks.ts`), `getBriefingById`, `getRelatedBriefings`, plus pure filtering, sorting, stats, and URL helpers (`getAvailableSources`, `getAvailableCategories`, `getAvailablePricingTiers`, `getAvailableLaunchTypes`, `getAvailableStreams`, `getStreamCounts`, `getFeedStats`, `filterBriefings`, `sortBriefings`, `getPrimaryToolUrl`).
+- `src/lib/upvotes.ts` (`getUpvoteSummary`) and `src/app/dashboard/actions.ts` (`toggleUpvote`, `toggleBookmark`, `updateDefaultRole`) handle server-side voting and bookmarks (revalidating both `/dashboard` and `/tools/[id]`).
+- Key v2 routes & UI components: `/dashboard`, `/tools/[id]` (dedicated tool profile + related tools), `/api/feed` (authenticated JSON & RSS 2.0 export), `FeedStatsBar`, `StreamTabs` (with live counts), `RoleFilterBar`, `FeedFilterControls` (search, sort, pricing/category/launch/source dropdowns, BYOK/Local/Hide-Wrappers/Has-Benchmark/Active-Only toggles, `/` & `Esc` shortcuts), `BriefingCard`, `ToolTrustBadges`, `BenchmarkPreview`, `ShareToolButton`, `ToolCompareProvider` (side-by-side comparison tray & modal), `ExportStackButton` (Saved Stack Markdown/JSON export), `KeyboardShortcutsModal` (`?`, `1`–`4`, `s`), and `UpvoteButton`.
 
-### Pipeline Direction (Days 2–3)
-- `pipeline/` is pivoting from general RSS blogs to launch sources (**Product Hunt**, **Hacker News `Show HN`**, **Reddit maker feeds**, and **GitHub Trending**).
-- Gemini acts as a **strict launch gatekeeper** (rejecting non-launch news/commentary) and **structured tool analyst** outputting the v2 metadata fields (`tool_url`, `pricing_tier`, `tool_category`, `launch_type`, `tagline`, plus role tags, `summary`, `why_it_matters`, and `action_item`).
+### Pipeline Architecture (v2)
+- `pipeline/sources.json` ingests launch feeds (**Product Hunt**, **Hacker News `Show HN`** via Algolia API, **GitHub Trending**, **Reddit maker feeds**, and AI release feeds).
+- `pipeline/fetcher.py` supports both RSS/Atom (`source_type: "rss"`) and Algolia Show HN JSON (`source_type: "hn_show"`), plus automatic GitHub `repo_url` extraction.
+- `pipeline/summarizer.py` runs Gemini as a **strict launch gatekeeper** (`is_tool_launch`) and **structured tool analyst** outputting all v2 metadata fields normalized via `pipeline/models.py`.
+- `pipeline/health.py` provides optional HTTP reachability checks (`--check-health`) stamping `health_status` and `last_checked_at`, persisted by `pipeline/storage.py`.
 
 ### Security & Verification Guardrails
-- **Least-privilege RLS:** Keep `public.updates` read-only for `authenticated` (service-role writes only) and enforce per-user `auth.uid()` RLS policies on `public.profiles` and `public.bookmarks`.
+- **Least-privilege RLS:** Keep `public.updates` read-only for `authenticated` (service-role writes only) and enforce per-user `auth.uid()` RLS policies on `public.profiles`, `public.bookmarks`, and `public.upvotes`.
 - **Server-only secrets:** Never commit `.env*` files or expose service-role/API keys (`SUPABASE_SECRET_KEY`, Gemini keys, etc.) in client components, `NEXT_PUBLIC_*` vars, or Git history.
-- **Verification checks:** Run `npx tsc --noEmit`, `npm run lint`, and `npm run build` for Next.js changes (and `pytest` for `pipeline/` changes).
+- **Verification checks:** Run `npx next typegen && npx tsc --noEmit`, `npm run lint`, and `npm run build` for Next.js changes (and `python -m pytest pipeline/tests -v` for `pipeline/` changes).

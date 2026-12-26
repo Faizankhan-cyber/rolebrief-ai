@@ -240,3 +240,11 @@ export function parseSortFilter(
     ? (normalized as FeedSortOption)
     : "newest";
 }
+
+export function getPrimaryToolUrl(tool: {
+  tool_url?: string | null;
+  source_url: string;
+}): string {
+  const directUrl = tool.tool_url?.trim();
+  return directUrl && directUrl.length > 0 ? directUrl : tool.source_url;
+}

@@ -1,18 +1,19 @@
-# RoleBrief (In Development)
+# RoleBrief v2
 
-Daily Gemini-curated tech, cloud, and cybersecurity briefings tailored to your engineering role — signal without the noise.
+Daily AI tool launches, open-source drops, and major feature releases filtered by engineering role — with anti-wrapper trust signals, honest pricing tiers, and verified benchmark previews.
 
 **Live Application:** [https://rolebrief-ai.vercel.app](https://rolebrief-ai.vercel.app)
 
 ---
 
-## Core Features (v1)
+## Core Features (v2)
 
-- **GitHub OAuth & Role Onboarding:** One-click sign-in via Supabase Auth (GitHub OAuth) with persistent default role selection (`Cloud Engineer`, `Security Analyst`, `Software Developer`, `Data / AI Engineer`, `Product Manager`, `Student`) and an interactive guest preview mode for unauthenticated visitors.
-- **Automated Daily RSS + Gemini Pipeline:** Scheduled Python 3.12 ingestion pipeline (`02:00 UTC` / `7:30 AM IST` via GitHub Actions) fetches curated engineering, cloud, AI, and security RSS/Atom feeds, deduplicates against a 48-hour recency window and existing URLs, generates structured summaries (`summary`, `why_it_matters`, `action_item`) and role tags with Gemini, and idempotently upserts to Supabase.
-- **Role-Filtered Dashboard Feed (`/dashboard`):** Server-rendered Next.js App Router feed defaulting to the signed-in user's saved role, with URL-synced role filter pills (`?role=...`) and an inline default role switcher backed by Server Actions.
-- **Bookmarks & Saved Briefings Tab:** Optimistic client-side bookmark toggling (`Save` / `Saved`) backed by an idempotent Server Action and dedicated `?view=saved` tab with live count badge and role filtering.
-- **Instant Keyword & Source Filtering:** URL-synced search (`?q=...`) across titles, summaries, takeaways, action items, and sources, paired with dynamic source filtering (`?source=...`) across both the main feed and Saved Briefings.
+- **Three Focused Launch Streams & Six Roles:** Switch across `Developer Tools & APIs`, `AI Agents`, and `Study & Productivity` with live stream counts, paired with role filtering (`Cloud Engineer`, `Security Analyst`, `Software Developer`, `Data / AI Engineer`, `Product Manager`, `Student`) and inline default-role persistence.
+- **Anti-Wrapper Trust Signals & Live Stats:** Every launch displays pricing (`Free`, `Free API Tier`, `Open Source`, `Freemium`, `Paid`), architecture (`Native Model`, `Open Source`, `API Wrapper`), underlying model, BYOK/Local badges, and reachability health status — paired with a one-click `FeedStatsBar` and instant toggles (`Hide API Wrappers`, `BYOK Supported`, `Runs Locally`, `Has Benchmark`, `Active Only`).
+- **Sorting, Dedicated Tool Pages & Side-by-Side Comparison:** Sort by `Newest Launches`, `Most Upvoted`, or `Free & Open Source First`, inspect full technical profiles and related tools at `/tools/[id]`, and compare up to 3 launches side-by-side in an interactive comparison drawer & modal.
+- **Verified Benchmarks, Upvotes & Exportable Saved Stack:** Expand verifiable prompt/output previews directly inside cards, upvote launches with optimistic counters, bookmark tools to your Saved Stack (`?view=saved`), and export your stack to **Markdown** or **JSON** (plus copy-to-clipboard).
+- **Keyboard Shortcuts & Authenticated Feed API:** Navigate streams (`1`–`4`), search (`/`), Saved Stack (`s`), and help (`?`) via keyboard shortcuts, or consume filtered launches programmatically via `/api/feed` (`?format=json` or `?format=rss`).
+- **v2 Launch Pipeline with Gemini Gatekeeper & Health Checks:** Python 3.12 ingestion pipeline pulls from Product Hunt, Show HN (Algolia API), GitHub Trending, and Reddit maker communities, filters non-launch noise with a strict Gemini gatekeeper, extracts v2 metadata, optionally verifies tool URL health (`--check-health`), and idempotently upserts to Supabase.
 
 ---
 
@@ -22,19 +23,23 @@ Daily Gemini-curated tech, cloud, and cybersecurity briefings tailored to your e
 GitHub Actions (daily cron 02:00 UTC)
         │
         ▼
-Python 3.12 RSS + Gemini Pipeline (pipeline/)
+Python 3.12 Launch Pipeline (pipeline/)
+  ├── Product Hunt, Show HN API, GitHub Trending, Reddit maker RSS
+  ├── Gemini v2 Launch Gatekeeper & Structured Tool Analyst
+  └── Optional HTTP URL Health Verifier (--check-health)
         │  idempotent PostgREST upsert (SUPABASE_SECRET_KEY)
         ▼
 Supabase Postgres + Row Level Security
-  ├── public.updates    (curated briefings + role tags)
+  ├── public.updates    (v2 tool launches, trust signals, health, benchmarks)
   ├── public.profiles   (user default role preferences)
-  └── public.bookmarks  (per-user saved briefings)
+  ├── public.bookmarks  (per-user saved AI tool stack)
+  └── public.upvotes    (community upvotes)
         ▲
-        │  SSR + Server Actions (@supabase/ssr, publishable key + user JWT)
-Next.js App Router on Vercel (src/)
+        │  SSR + Server Actions + /api/feed (@supabase/ssr)
+Next.js 16 App Router on Vercel (src/)
         ▲
         │  HTTPS + GitHub OAuth
-Authenticated & Preview Users
+Authenticated & Interactive Preview Users
 ```
 
 ### Database Tables
@@ -42,17 +47,18 @@ Authenticated & Preview Users
 | Table | Purpose | Access Pattern |
 |---|---|---|
 | `public.profiles` | Stores each user's `id` (`auth.users` FK), default `role`, and `updated_at`. | Authenticated users can `SELECT`, `INSERT`, and `UPDATE` only their own row. |
-| `public.updates` | Stores curated briefings (`title`, `source_name`, `source_url` unique, `published_at`, `roles` GIN-indexed `text[]`, `summary`, `why_it_matters`, `action_item`). | Read-only (`SELECT`) for authenticated users; written exclusively by the backend Python pipeline. |
+| `public.updates` | Stores v2 AI tool launches (`title`, `tagline`, `summary`, `why_it_matters`, `action_item`, `source_name`, `source_url` unique, `tool_url`, `repo_url`, `roles`, `stream`, `pricing_tier`, `tool_category`, `launch_type`, `architecture_type`, `underlying_model`, `supports_byok`, `supports_local`, `health_status`, `last_checked_at`, `benchmark_prompt`, `benchmark_output`). | Read-only (`SELECT`) for authenticated users; written exclusively by the backend Python pipeline. |
 | `public.bookmarks` | Maps `(user_id, update_id)` unique pairs with `created_at`, indexed on `(user_id, created_at desc)`. | Authenticated users can `SELECT`, `INSERT`, and `DELETE` only their own rows. |
+| `public.upvotes` | Stores community votes (`unique (user_id, update_id)`). | Authenticated `SELECT` for vote counts; per-user `(select auth.uid()) = user_id` for `INSERT` and `DELETE`. |
 
 ---
 
 ## Security & Hardening
 
-- **Least-Privilege Row Level Security (RLS):** RLS is enabled across `public.profiles`, `public.updates`, and `public.bookmarks` with explicit `REVOKE ALL FROM anon, authenticated` followed by minimal table grants. User-owned policies enforce `(select auth.uid()) = id` / `user_id` so users cannot read or mutate another user's profile or bookmarks.
-- **Strict Secret Isolation:** Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are exposed to the Next.js app. High-privilege credentials (`GEMINI_API_KEY` and `SUPABASE_SECRET_KEY`) live strictly in local untracked `.env.local` files or GitHub Actions Repository Secrets for the Python ingestion pipeline and are never bundled into client or Edge code.
-- **Input Validation & Safe Error Handling:** Server Actions validate role slugs against `SUPPORTED_ROLES` and briefing IDs against strict UUID patterns before querying Supabase. Custom `error.tsx` and `not-found.tsx` boundaries log diagnostics server/console-side without leaking stack traces.
-- **Production HTTP Security Headers:** `next.config.ts` disables `X-Powered-By` (`poweredByHeader: false`) and applies `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a restrictive `Permissions-Policy` across all routes.
+- **Least-Privilege Row Level Security (RLS):** RLS is enabled across `public.profiles`, `public.updates`, `public.bookmarks`, and `public.upvotes` with explicit `REVOKE ALL FROM anon, authenticated` followed by minimal table grants.
+- **Strict Secret Isolation:** Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are exposed to the Next.js app. High-privilege credentials (`GEMINI_API_KEY` and `SUPABASE_SECRET_KEY`) live strictly in untracked `.env.local` files or GitHub Actions Repository Secrets.
+- **Input Validation & Authenticated API:** Server Actions validate role slugs against `SUPPORTED_ROLES` and tool IDs against strict UUID patterns. `/api/feed` enforces authenticated Supabase sessions and returns `Cache-Control: private, no-store`.
+- **Production HTTP Security Headers:** `next.config.ts` disables `X-Powered-By` and applies `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`.
 
 ---
 
@@ -60,7 +66,7 @@ Authenticated & Preview Users
 
 | Layer | Technology |
 |---|---|
-| Frontend & Full-Stack App | Next.js 16 (App Router, Partial Prerendering, Server Actions), React 19, TypeScript 5 |
+| Frontend & Full-Stack App | Next.js 16 (App Router, Cache Components / PPR, Server Actions), React 19, TypeScript 5 |
 | Styling | Tailwind CSS 4 |
 | Auth & Database | Supabase (PostgreSQL, Row Level Security, GitHub OAuth via `@supabase/ssr`) |
 | Ingestion & AI Curation | Python 3.12, `httpx`, `feedparser`, Google Gemini API (`google-genai` structured outputs) |
@@ -80,9 +86,9 @@ Authenticated & Preview Users
 ### 1. Clone & Install Frontend Dependencies
 
 ```bash
-git clone https://github.com/Faizankhan-cyber/briefly-ai.git
-cd briefly-ai
-npm install
+git clone https://github.com/Faizankhan-cyber/rolebrief-ai.git
+cd rolebrief-ai
+npm ci
 ```
 
 ### 2. Configure Environment Variables
@@ -104,63 +110,22 @@ cp .env.example .env.local
 
 ### 3. Apply Supabase Schema & Migrations
 
-Run [`supabase/schema.sql`](supabase/schema.sql) and [`supabase/migrations/20261211_create_bookmarks.sql`](supabase/migrations/20261211_create_bookmarks.sql) in the Supabase SQL Editor to provision `public.profiles`, `public.updates`, `public.bookmarks`, indexes, grants, and RLS policies.
+Run [`supabase/schema.sql`](supabase/schema.sql) (or incremental migrations in `supabase/migrations/`) in the Supabase SQL Editor. Optional local sample tools are available in [`supabase/seed_v2_tools.sql`](supabase/seed_v2_tools.sql).
 
-### 4. Start the Next.js Development Server
+### 4. Start & Verify the Next.js App
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Useful verification scripts:
+Verification checks:
 
 ```bash
-npx tsc --noEmit   # Type-check TypeScript
-npm run lint       # Run ESLint
-npm run build      # Verify production build
+npx next typegen && npx tsc --noEmit
+npm run lint
+npm run build
 ```
 
-### 5. Run the Python Briefing Pipeline (Optional)
+### 5. Run the Python Launch Pipeline (Optional)
 
-For virtual environment setup, dry-run previews, live Gemini ingestion, and running the offline `pytest` suite, see [`pipeline/README.md`](pipeline/README.md).
-
----
-
-## Repository Structure
-
-```text
-.
-├── .github/workflows/
-│   ├── ci.yml                  # Next.js lint + production build CI
-│   ├── daily-briefing.yml      # Scheduled daily RSS + Gemini ingestion (02:00 UTC)
-│   └── pipeline-ci.yml         # Python pytest CI for pipeline changes
-├── pipeline/
-│   ├── tests/                  # Offline pytest unit tests (fetcher, filters, storage, summarizer)
-│   ├── fetcher.py              # RSS/Atom fetching & normalization
-│   ├── filters.py              # URL canonicalization, 48h window & deduplication
-│   ├── main.py                 # CLI entrypoint (--dry-run, --limit, --json)
-│   ├── models.py               # Dataclasses & SUPPORTED_ROLES
-│   ├── sources.json            # Curated RSS/Atom feed registry
-│   ├── storage.py              # Supabase PostgREST client
-│   ├── summarizer.py           # Gemini structured JSON summarization & role tagging
-│   └── README.md               # Pipeline setup & CLI documentation
-├── src/
-│   ├── app/
-│   │   ├── auth/callback/      # Supabase OAuth code exchange route
-│   │   ├── dashboard/          # Main feed, Saved tab, Server Actions, loading & error UI
-│   │   ├── login/              # GitHub OAuth sign-in page
-│   │   ├── error.tsx           # Root error boundary
-│   │   ├── layout.tsx          # Root layout & SEO/OpenGraph metadata
-│   │   ├── not-found.tsx       # Custom 404 page
-│   │   ├── page.tsx            # Public landing page
-│   │   ├── robots.ts           # robots.txt metadata route
-│   │   └── sitemap.ts          # sitemap.xml metadata route
-│   ├── components/             # BriefingCard, BookmarkButton, RoleFilterBar, FeedFilterControls, DefaultRoleSwitcher, Navbar, Footer
-│   ├── lib/                    # Supabase SSR clients, roles config, updates & bookmarks query/filter helpers
-│   └── proxy.ts                # Next.js session refresh proxy
-├── supabase/
-│   ├── migrations/             # Incremental SQL migrations (bookmarks schema, indexes & RLS)
-│   └── schema.sql              # Baseline Supabase schema & RLS policies
-├── .env.example                # Environment variable template
-└── next.config.ts              # Next.js config & HTTP security headers
-```
+See [`pipeline/README.md`](pipeline/README.md) for virtual environment setup, `--dry-run` previews, `--check-health` verification, and running the offline `pytest` suite (`python -m pytest pipeline/tests -v`).
