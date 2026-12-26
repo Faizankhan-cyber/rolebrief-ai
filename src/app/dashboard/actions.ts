@@ -88,6 +88,7 @@ export async function toggleBookmark(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath(`/tools/${trimmedUpdateId}`);
   return { bookmarked: shouldBookmark };
 }
 
@@ -136,5 +137,6 @@ export async function toggleUpvote(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath(`/tools/${trimmedUpdateId}`);
   return { upvoted: shouldUpvote };
 }
