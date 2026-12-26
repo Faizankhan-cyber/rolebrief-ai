@@ -148,7 +148,32 @@ def test_get_existing_urls_queries_updates_and_returns_set():
 
 
 def test_briefing_to_row_matches_updates_schema():
-    briefing = make_briefing(roles=["software-developer", "security-analyst"])
+    checked_at = datetime(2026, 12, 8, 16, 0, tzinfo=timezone.utc)
+    briefing = CuratedBriefing(
+        title="Copilot Fusion Cuts Costs",
+        source_name="GitHub Blog",
+        source_url="https://blog.github.com/ai-and-ml/copilot-fusion",
+        published_at=PUBLISHED_AT,
+        roles=["software-developer", "security-analyst"],
+        summary="Adaptive model routing cuts token spend by 67%.",
+        why_it_matters="Makes agentic workflows viable at team scale.",
+        action_item="Test model routing in CI.",
+        tool_url="https://copilot.github.com",
+        pricing_tier="freemium",
+        tool_category="coding",
+        launch_type="major_release",
+        tagline="Adaptive model routing for repo-wide coding workflows",
+        stream="dev_tools",
+        architecture_type="native_model",
+        underlying_model="Claude Sonnet / GPT-5",
+        supports_byok=True,
+        supports_local=False,
+        health_status="active",
+        last_checked_at=checked_at,
+        repo_url="https://github.com/github/copilot-fusion",
+        benchmark_prompt="Refactor auth middleware",
+        benchmark_output="Generated clean diff with zero regressions",
+    )
     row = briefing_to_row(briefing)
 
     assert row == {
@@ -160,6 +185,21 @@ def test_briefing_to_row_matches_updates_schema():
         "summary": "Adaptive model routing cuts token spend by 67%.",
         "why_it_matters": "Makes agentic workflows viable at team scale.",
         "action_item": "Test model routing in CI.",
+        "tool_url": "https://copilot.github.com",
+        "pricing_tier": "freemium",
+        "tool_category": "coding",
+        "launch_type": "major_release",
+        "tagline": "Adaptive model routing for repo-wide coding workflows",
+        "stream": "dev_tools",
+        "architecture_type": "native_model",
+        "underlying_model": "Claude Sonnet / GPT-5",
+        "supports_byok": True,
+        "supports_local": False,
+        "health_status": "active",
+        "last_checked_at": "2026-12-08T16:00:00+00:00",
+        "repo_url": "https://github.com/github/copilot-fusion",
+        "benchmark_prompt": "Refactor auth middleware",
+        "benchmark_output": "Generated clean diff with zero regressions",
     }
 
 

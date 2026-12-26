@@ -10,6 +10,7 @@ import httpx
 
 from pipeline.fetcher import fetch_all_feeds
 from pipeline.filters import apply_filters
+from pipeline.health import verify_briefings_health
 from pipeline.models import CuratedBriefing, RawArticle, load_sources
 from pipeline.storage import SupabaseStorage, briefing_to_row
 from pipeline.summarizer import summarize_articles
@@ -31,7 +32,7 @@ def load_environment() -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m pipeline.main",
-        description="RoleBrief news ingestion pipeline: fetch, filter, summarize, and store briefings.",
+        description="RoleBrief v2 AI tool launch pipeline: fetch, filter, gatekeep, verify health, and store launches.",
     )
     parser.add_argument(
         "--sources",
@@ -43,19 +44,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-age-hours",
         type=int,
         default=48,
-        help="Only keep articles published within this many hours (default: 48).",
+        help="Only keep candidates published within this many hours (default: 48).",
     )
     parser.add_argument(
         "--max-per-source",
         type=int,
         default=5,
-        help="Maximum articles to keep per source (default: 5).",
+        help="Maximum candidates to keep per source (default: 5).",
     )
     parser.add_argument(
         "--limit",
         type=int,
         default=None,
-        help="Optional cap on how many new filtered articles to process.",
+        help="Optional cap on how many new filtered candidates to process.",
     )
     parser.add_argument(
         "--delay-seconds",
@@ -64,10 +65,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Seconds to pause between Gemini API calls (default: 12.5).",
     )
     parser.add_argument(
+        "--check-health",
+        action="store_true",
+        default=False,
+        help="Run HTTP reachability checks on curated tool URLs before upserting.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         default=False,
-        help="Print filtered articles without calling external AI/DB services.",
+        help="Print filtered launch candidates without calling external AI/DB services.",
     )
     parser.add_argument(
         "--json",
@@ -103,11 +110,13 @@ def _truncate(text: str, limit: int) -> str:
     return text[: limit - 1].rstrip() + "…"
 
 
-def article_to_dict(article: RawArticle) -> dict[str, str]:
+def article_to_dict(article: RawArticle) -> dict[str, str | None]:
     return {
         "title": article.title,
         "source_name": article.source_name,
         "source_url": article.source_url,
+        "tool_url": article.tool_url,
+        "repo_url": article.repo_url,
         "published_at": article.published_at.astimezone(timezone.utc).isoformat(),
         "raw_summary": article.raw_summary,
         "category": article.category,
@@ -125,7 +134,9 @@ def format_text(articles: list[RawArticle]) -> str:
         )
         lines.append(f"{index}. [{article.source_name}] {article.title}")
         lines.append(f"   {published}")
-        lines.append(f"   {article.source_url}")
+        lines.append(f"   {article.tool_url or article.source_url}")
+        if article.repo_url and article.repo_url != (article.tool_url or article.source_url):
+            lines.append(f"   Repo: {article.repo_url}")
         if article.raw_summary:
             lines.append(f"   {_truncate(article.raw_summary, SUMMARY_PREVIEW_LENGTH)}")
         lines.append("")
@@ -139,8 +150,12 @@ def format_briefings_text(briefings: list[CuratedBriefing]) -> str:
     lines: list[str] = []
     for index, briefing in enumerate(briefings, start=1):
         roles_str = ", ".join(briefing.roles)
+        meta = f"{briefing.stream} | {briefing.pricing_tier} | {briefing.architecture_type}"
         lines.append(f"{index}. [{roles_str}] {briefing.title}")
-        lines.append(f"   {briefing.source_url}")
+        if briefing.tagline:
+            lines.append(f"   {briefing.tagline}")
+        lines.append(f"   {meta} | health={briefing.health_status}")
+        lines.append(f"   {briefing.tool_url or briefing.source_url}")
         lines.append("")
     return "\n".join(lines).rstrip()
 
@@ -158,6 +173,7 @@ def run_pipeline(
     max_per_source: int,
     limit: int | None = None,
     delay_seconds: float = 12.5,
+    check_health: bool = False,
     dry_run: bool = False,
     as_json: bool = False,
 ) -> int:
@@ -224,15 +240,19 @@ def run_pipeline(
                 return 0
 
             logger.info(
-                "Summarizing %d new articles with Gemini (delay=%.1fs)",
+                "Analyzing %d new candidates with Gemini (delay=%.1fs)",
                 len(filtered),
                 delay_seconds,
             )
             briefings = summarize_articles(filtered, delay_seconds=delay_seconds)
 
+            if check_health and briefings:
+                logger.info("Checking URL reachability for %d curated tools", len(briefings))
+                briefings = verify_briefings_health(briefings)
+
             upserted = storage.upsert_briefings(briefings)
             logger.info(
-                "Pipeline summary: fetched=%d, new_after_filter=%d, summarized=%d, upserted=%d",
+                "Pipeline summary: fetched=%d, new_after_filter=%d, curated=%d, upserted=%d",
                 len(raw_articles),
                 len(filtered),
                 len(briefings),
@@ -270,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         max_per_source=args.max_per_source,
         limit=args.limit,
         delay_seconds=args.delay_seconds,
+        check_health=args.check_health,
         dry_run=args.dry_run,
         as_json=args.json,
     )

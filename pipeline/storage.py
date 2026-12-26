@@ -19,7 +19,7 @@ def _to_utc_iso(value: datetime) -> str:
 
 
 def briefing_to_row(briefing: CuratedBriefing) -> dict[str, object]:
-    """Convert a CuratedBriefing into a public.updates row payload."""
+    """Convert a CuratedBriefing into a public.updates v2 row payload."""
     return {
         "title": briefing.title,
         "source_name": briefing.source_name,
@@ -29,6 +29,25 @@ def briefing_to_row(briefing: CuratedBriefing) -> dict[str, object]:
         "summary": briefing.summary,
         "why_it_matters": briefing.why_it_matters,
         "action_item": briefing.action_item,
+        "tool_url": briefing.tool_url,
+        "pricing_tier": briefing.pricing_tier,
+        "tool_category": briefing.tool_category,
+        "launch_type": briefing.launch_type,
+        "tagline": briefing.tagline,
+        "stream": briefing.stream,
+        "architecture_type": briefing.architecture_type,
+        "underlying_model": briefing.underlying_model,
+        "supports_byok": briefing.supports_byok,
+        "supports_local": briefing.supports_local,
+        "health_status": briefing.health_status,
+        "last_checked_at": (
+            _to_utc_iso(briefing.last_checked_at)
+            if briefing.last_checked_at is not None
+            else None
+        ),
+        "repo_url": briefing.repo_url,
+        "benchmark_prompt": briefing.benchmark_prompt,
+        "benchmark_output": briefing.benchmark_output,
     }
 
 
