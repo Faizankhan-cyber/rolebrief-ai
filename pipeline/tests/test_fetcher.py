@@ -7,9 +7,11 @@ import pytest
 
 from pipeline import fetcher
 from pipeline.fetcher import (
+    extract_github_repo_url,
     fetch_all_feeds,
     fetch_feed,
     normalize_entry,
+    normalize_hn_hit,
     parse_entry_date,
     strip_html,
 )
@@ -352,3 +354,91 @@ def test_fetch_all_feeds_sets_user_agent(patch_client):
     fetch_all_feeds([make_source()])
 
     assert agents == ["RoleBriefBot/1.0"]
+
+
+# --- GitHub repo extraction & Show HN API -----------------------------------
+
+
+def test_extract_github_repo_url_normalizes_and_skips_non_repos():
+    assert (
+        extract_github_repo_url("Check https://github.com/acme/agent-cli.git for code")
+        == "https://github.com/acme/agent-cli"
+    )
+    assert (
+        extract_github_repo_url("https://github.com/trending/python")
+        is None
+    )
+    assert (
+        extract_github_repo_url("https://github.com/orgs/acme")
+        is None
+    )
+
+
+def test_normalize_entry_populates_repo_url_for_github_links():
+    entry = {
+        "title": "PatchPilot CLI",
+        "link": "https://github.com/acme/patchpilot/releases/tag/v1.0",
+        "summary": "Open-source terminal agent.",
+    }
+    article = normalize_entry(entry, make_source(name="GitHub Trending"))
+    assert article is not None
+    assert article.repo_url == "https://github.com/acme/patchpilot"
+
+
+def test_normalize_hn_hit_extracts_tool_and_repo_urls():
+    source = make_source(
+        name="Show HN",
+        url="https://hn.algolia.com/api/v1/search_by_date?tags=show_hn",
+        source_type="hn_show",
+    )
+    hit = {
+        "objectID": "42990011",
+        "title": "Show HN: LocalEval – offline LLM eval CLI",
+        "url": "https://github.com/acme/localeval",
+        "story_text": "<p>Runs golden test sets locally.</p>",
+        "points": 142,
+        "num_comments": 38,
+        "created_at_i": 1796706000,
+    }
+
+    article = normalize_hn_hit(hit, source)
+    assert article is not None
+    assert article.source_url == "https://news.ycombinator.com/item?id=42990011"
+    assert article.tool_url == "https://github.com/acme/localeval"
+    assert article.repo_url == "https://github.com/acme/localeval"
+    assert "Runs golden test sets locally." in article.raw_summary
+    assert "142 points" in article.raw_summary
+
+
+def test_fetch_feed_dispatches_hn_show_json():
+    payload = {
+        "hits": [
+            {
+                "objectID": "999",
+                "title": "Show HN: KubeWhisper",
+                "url": "https://kubewhisper.dev",
+                "points": 88,
+                "num_comments": 19,
+                "created_at": "2026-12-08T10:00:00Z",
+            },
+            {
+                "objectID": "",
+                "title": "Invalid hit",
+            },
+        ]
+    }
+    source = make_source(
+        name="Show HN",
+        url="https://hn.algolia.com/api/v1/search_by_date?tags=show_hn",
+        source_type="hn_show",
+    )
+
+    with mock_client(lambda req: httpx.Response(200, json=payload)) as client:
+        articles = fetch_feed(source, client)
+
+    assert len(articles) == 1
+    assert articles[0].title == "Show HN: KubeWhisper"
+    assert articles[0].tool_url == "https://kubewhisper.dev"
+    assert articles[0].source_url == "https://news.ycombinator.com/item?id=999"
+    assert articles[0].published_at == datetime(2026, 12, 8, 10, 0, tzinfo=timezone.utc)
+
