@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import {
+  LAUNCH_TYPES,
   PRICING_TIERS,
   TOOL_CATEGORIES,
   TOOL_STREAMS,
@@ -12,9 +13,12 @@ import {
   parseArchitectureFilter,
   parseBooleanFilter,
   parseCategoryFilter,
+  parseLaunchTypeFilter,
   parsePricingFilter,
+  parseSortFilter,
   parseStreamFilter,
   type ArchitectureType,
+  type FeedSortOption,
   type HealthStatus,
   type LaunchType,
   type PricingTier,
@@ -168,6 +172,82 @@ export async function getBriefings(
   }
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function getBriefingById(
+  id: string
+): Promise<{ update: BriefingUpdate | null; error: string | null }> {
+  const trimmedId = id.trim();
+  if (!UUID_PATTERN.test(trimmedId)) {
+    return { update: null, error: null };
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("updates")
+      .select(BRIEFING_SELECT_COLUMNS)
+      .eq("id", trimmedId)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Failed to fetch briefing by ID:", error.message);
+      return { update: null, error: "Unable to load tool details right now." };
+    }
+
+    return {
+      update: data ? normalizeBriefingUpdate(data) : null,
+      error: null,
+    };
+  } catch (err) {
+    console.error("Unexpected error fetching briefing by ID:", err);
+    return { update: null, error: "Unable to load tool details right now." };
+  }
+}
+
+export async function getRelatedBriefings(
+  target: BriefingUpdate,
+  limit = 3
+): Promise<BriefingUpdate[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("updates")
+      .select(BRIEFING_SELECT_COLUMNS)
+      .eq("stream", target.stream)
+      .neq("id", target.id)
+      .order("published_at", { ascending: false })
+      .limit(limit * 3);
+
+    if (error || !data) {
+      return [];
+    }
+
+    const candidates: BriefingUpdate[] = [];
+    for (const row of data as unknown[]) {
+      const normalized = normalizeBriefingUpdate(row);
+      if (normalized) {
+        candidates.push(normalized);
+      }
+    }
+
+    const targetRoles = new Set(target.roles);
+    candidates.sort((a, b) => {
+      const aCategoryScore = a.tool_category === target.tool_category ? 2 : 0;
+      const bCategoryScore = b.tool_category === target.tool_category ? 2 : 0;
+      const aRoleOverlap = a.roles.filter((r) => targetRoles.has(r)).length;
+      const bRoleOverlap = b.roles.filter((r) => targetRoles.has(r)).length;
+      return bCategoryScore + bRoleOverlap - (aCategoryScore + aRoleOverlap);
+    });
+
+    return candidates.slice(0, limit);
+  } catch (err) {
+    console.error("Unexpected error fetching related briefings:", err);
+    return [];
+  }
+}
+
 export function getLastUpdatedAt(updates: BriefingUpdate[]): string | null {
   if (updates.length === 0) {
     return null;
@@ -197,11 +277,14 @@ export type FilterBriefingsOptions = {
   source?: string | null;
   pricing?: string | null;
   category?: string | null;
+  launchType?: string | null;
   stream?: string | null;
   architecture?: string | null;
   byok?: boolean | string | null;
   local?: boolean | string | null;
   hideWrappers?: boolean | string | null;
+  hasBenchmark?: boolean | string | null;
+  activeOnly?: boolean | string | null;
 };
 
 function resolveBooleanFilter(
@@ -257,6 +340,18 @@ export function getAvailablePricingTiers(
   );
 }
 
+export function getAvailableLaunchTypes(
+  updates: BriefingUpdate[]
+): LaunchType[] {
+  const present = new Set<LaunchType>();
+
+  for (const update of updates) {
+    present.add(update.launch_type);
+  }
+
+  return LAUNCH_TYPES.filter((launchType) => present.has(launchType));
+}
+
 export function getAvailableStreams(updates: BriefingUpdate[]): ToolStream[] {
   const present = new Set<ToolStream>();
 
@@ -265,6 +360,74 @@ export function getAvailableStreams(updates: BriefingUpdate[]): ToolStream[] {
   }
 
   return TOOL_STREAMS.filter((stream) => present.has(stream));
+}
+
+export function getStreamCounts(
+  updates: BriefingUpdate[]
+): Record<ToolStream | "all", number> {
+  const counts: Record<ToolStream | "all", number> = {
+    all: updates.length,
+    dev_tools: 0,
+    ai_agents: 0,
+    study_productivity: 0,
+  };
+
+  for (const update of updates) {
+    counts[update.stream] += 1;
+  }
+
+  return counts;
+}
+
+export type FeedStats = {
+  total: number;
+  openSource: number;
+  freeOrFreeApi: number;
+  supportsLocal: number;
+  supportsByok: number;
+  verifiedBenchmarks: number;
+};
+
+export function getFeedStats(updates: BriefingUpdate[]): FeedStats {
+  let openSource = 0;
+  let freeOrFreeApi = 0;
+  let supportsLocal = 0;
+  let supportsByok = 0;
+  let verifiedBenchmarks = 0;
+
+  for (const update of updates) {
+    if (
+      update.pricing_tier === "open_source" ||
+      update.architecture_type === "open_source"
+    ) {
+      openSource += 1;
+    }
+    if (
+      update.pricing_tier === "free" ||
+      update.pricing_tier === "free_api" ||
+      update.pricing_tier === "open_source"
+    ) {
+      freeOrFreeApi += 1;
+    }
+    if (update.supports_local) {
+      supportsLocal += 1;
+    }
+    if (update.supports_byok) {
+      supportsByok += 1;
+    }
+    if (update.benchmark_prompt && update.benchmark_output) {
+      verifiedBenchmarks += 1;
+    }
+  }
+
+  return {
+    total: updates.length,
+    openSource,
+    freeOrFreeApi,
+    supportsLocal,
+    supportsByok,
+    verifiedBenchmarks,
+  };
 }
 
 export function filterBriefings(
@@ -283,6 +446,9 @@ export function filterBriefings(
   const category = parseCategoryFilter(options?.category);
   const filterByCategory = category !== "all";
 
+  const launchType = parseLaunchTypeFilter(options?.launchType);
+  const filterByLaunchType = launchType !== "all";
+
   const stream = parseStreamFilter(options?.stream);
   const filterByStream = stream !== "all";
 
@@ -292,17 +458,22 @@ export function filterBriefings(
   const filterByByok = resolveBooleanFilter(options?.byok);
   const filterByLocal = resolveBooleanFilter(options?.local);
   const filterHideWrappers = resolveBooleanFilter(options?.hideWrappers);
+  const filterByBenchmark = resolveBooleanFilter(options?.hasBenchmark);
+  const filterActiveOnly = resolveBooleanFilter(options?.activeOnly);
 
   if (
     !normalizedQuery &&
     !filterBySource &&
     !filterByPricing &&
     !filterByCategory &&
+    !filterByLaunchType &&
     !filterByStream &&
     !filterByArchitecture &&
     !filterByByok &&
     !filterByLocal &&
-    !filterHideWrappers
+    !filterHideWrappers &&
+    !filterByBenchmark &&
+    !filterActiveOnly
   ) {
     return updates;
   }
@@ -323,6 +494,10 @@ export function filterBriefings(
       return false;
     }
 
+    if (filterByLaunchType && update.launch_type !== launchType) {
+      return false;
+    }
+
     if (filterByStream && update.stream !== stream) {
       return false;
     }
@@ -340,6 +515,17 @@ export function filterBriefings(
     }
 
     if (filterHideWrappers && update.architecture_type === "api_wrapper") {
+      return false;
+    }
+
+    if (
+      filterByBenchmark &&
+      !(update.benchmark_prompt && update.benchmark_output)
+    ) {
+      return false;
+    }
+
+    if (filterActiveOnly && update.health_status !== "active") {
       return false;
     }
 
@@ -365,4 +551,56 @@ export function filterBriefings(
 
     return true;
   });
+}
+
+const PRICING_SORT_RANK: Record<PricingTier, number> = {
+  free: 0,
+  open_source: 1,
+  free_api: 2,
+  freemium: 3,
+  paid: 4,
+  unknown: 5,
+};
+
+function publishedEpoch(update: BriefingUpdate): number {
+  const epoch = Date.parse(update.published_at || update.created_at || "");
+  return Number.isNaN(epoch) ? 0 : epoch;
+}
+
+export function sortBriefings(
+  updates: BriefingUpdate[],
+  sortBy: FeedSortOption | string | null | undefined,
+  upvoteCounts?: Record<string, number>
+): BriefingUpdate[] {
+  const resolvedSort = parseSortFilter(
+    typeof sortBy === "string" ? sortBy : undefined
+  );
+
+  if (resolvedSort === "newest" || updates.length <= 1) {
+    return updates;
+  }
+
+  const copy = [...updates];
+
+  if (resolvedSort === "most_upvoted") {
+    const counts = upvoteCounts ?? {};
+    copy.sort((a, b) => {
+      const diff = (counts[b.id] ?? 0) - (counts[a.id] ?? 0);
+      if (diff !== 0) return diff;
+      return publishedEpoch(b) - publishedEpoch(a);
+    });
+    return copy;
+  }
+
+  if (resolvedSort === "free_first") {
+    copy.sort((a, b) => {
+      const rankDiff =
+        PRICING_SORT_RANK[a.pricing_tier] - PRICING_SORT_RANK[b.pricing_tier];
+      if (rankDiff !== 0) return rankDiff;
+      return publishedEpoch(b) - publishedEpoch(a);
+    });
+    return copy;
+  }
+
+  return copy;
 }

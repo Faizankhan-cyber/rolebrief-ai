@@ -204,3 +204,39 @@ export function parseBooleanFilter(value: string | null | undefined): boolean {
   const normalized = value.trim().toLowerCase();
   return normalized === "1" || normalized === "true";
 }
+
+export function parseLaunchTypeFilter(
+  value: string | null | undefined,
+): LaunchType | "all" {
+  if (!value) return "all";
+  const normalized = value.trim().toLowerCase();
+  return LAUNCH_TYPE_SET.has(normalized)
+    ? (normalized as LaunchType)
+    : "all";
+}
+
+export const FEED_SORT_OPTIONS = [
+  "newest",
+  "most_upvoted",
+  "free_first",
+] as const;
+
+export type FeedSortOption = (typeof FEED_SORT_OPTIONS)[number];
+
+export const FEED_SORT_LABELS: Record<FeedSortOption, string> = {
+  newest: "Newest Launches",
+  most_upvoted: "Most Upvoted",
+  free_first: "Free & Open Source First",
+};
+
+const FEED_SORT_SET: ReadonlySet<string> = new Set(FEED_SORT_OPTIONS);
+
+export function parseSortFilter(
+  value: string | null | undefined,
+): FeedSortOption {
+  if (!value) return "newest";
+  const normalized = value.trim().toLowerCase();
+  return FEED_SORT_SET.has(normalized)
+    ? (normalized as FeedSortOption)
+    : "newest";
+}
