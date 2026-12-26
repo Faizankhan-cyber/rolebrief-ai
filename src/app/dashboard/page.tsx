@@ -7,6 +7,7 @@ import { ExportStackButton } from "@/components/ExportStackButton";
 import { FeedFilterControls } from "@/components/FeedFilterControls";
 import { FeedStatsBar } from "@/components/FeedStatsBar";
 import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
+import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { RoleFilterBar } from "@/components/RoleFilterBar";
 import { StreamTabs } from "@/components/StreamTabs";
 import { ToolCompareProvider } from "@/components/ToolCompareProvider";
@@ -294,6 +295,7 @@ async function DashboardContent({
                 <span className="font-medium text-zinc-200">{lastUpdated}</span>
               </span>
             )}
+            <KeyboardShortcutsModal />
           </div>
         </div>
       </div>
