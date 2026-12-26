@@ -43,6 +43,19 @@ export default function DashboardLoading() {
           </div>
         </div>
 
+        {/* Signal summary strip skeleton */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((tile) => (
+            <div
+              key={tile}
+              className="h-20 rounded-xl border border-zinc-800/80 bg-zinc-900/45 p-3.5"
+            >
+              <div className="h-3 w-24 rounded bg-zinc-800/70" />
+              <div className="mt-3 h-6 w-12 rounded bg-zinc-800/80" />
+            </div>
+          ))}
+        </div>
+
         {/* Stream tabs, role pills & filter bar skeletons */}
         <div className="space-y-3.5">
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-1.5">

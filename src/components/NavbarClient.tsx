@@ -59,7 +59,13 @@ export function NavbarClient({ isAuthenticated }: NavbarClientProps) {
                     : "text-zinc-300 hover:text-white"
                 }`}
               >
-                Dashboard
+                Tool Radar
+              </Link>
+              <Link
+                href="/dashboard?view=saved"
+                className="hidden rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 sm:inline-flex"
+              >
+                Saved
               </Link>
               <button
                 type="button"
