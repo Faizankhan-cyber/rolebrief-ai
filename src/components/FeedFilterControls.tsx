@@ -7,11 +7,17 @@ import {
   useTransition,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  FEED_SORT_LABELS,
+  FEED_SORT_OPTIONS,
+  LAUNCH_TYPE_LABELS,
   PRICING_TIER_LABELS,
   TOOL_CATEGORY_LABELS,
+  type FeedSortOption,
+  type LaunchType,
   type PricingTier,
   type ToolCategory,
 } from "@/lib/tool-meta";
@@ -20,13 +26,18 @@ export type FeedFilterControlsProps = {
   sources: string[];
   categories: ToolCategory[];
   pricingTiers: PricingTier[];
+  launchTypes?: LaunchType[];
   initialQuery: string;
   initialSource: string;
   initialPricing: PricingTier | "all";
   initialCategory: ToolCategory | "all";
+  initialLaunchType?: LaunchType | "all";
+  initialSort?: FeedSortOption;
   initialByok: boolean;
   initialLocal: boolean;
   initialHideWrappers: boolean;
+  initialHasBenchmark?: boolean;
+  initialActiveOnly?: boolean;
 };
 
 type FilterPatch = {
@@ -34,22 +45,31 @@ type FilterPatch = {
   source?: string;
   pricing?: PricingTier | "all";
   category?: ToolCategory | "all";
+  launchType?: LaunchType | "all";
+  sort?: FeedSortOption;
   byok?: boolean;
   local?: boolean;
   hideWrappers?: boolean;
+  hasBenchmark?: boolean;
+  activeOnly?: boolean;
 };
 
 export function FeedFilterControls({
   sources,
   categories,
   pricingTiers,
+  launchTypes = [],
   initialQuery,
   initialSource,
   initialPricing,
   initialCategory,
+  initialLaunchType = "all",
+  initialSort = "newest",
   initialByok,
   initialLocal,
   initialHideWrappers,
+  initialHasBenchmark = false,
+  initialActiveOnly = false,
 }: FeedFilterControlsProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -98,9 +118,13 @@ export function FeedFilterControls({
     Boolean(initialSource),
     initialPricing !== "all",
     initialCategory !== "all",
+    initialLaunchType !== "all",
+    initialSort !== "newest",
     initialByok,
     initialLocal,
     initialHideWrappers,
+    initialHasBenchmark,
+    initialActiveOnly,
   ].filter(Boolean).length;
 
   function updateUrlParams(patch: FilterPatch) {
@@ -110,9 +134,13 @@ export function FeedFilterControls({
     const nextSource = (patch.source ?? initialSource).trim();
     const nextPricing = patch.pricing ?? initialPricing;
     const nextCategory = patch.category ?? initialCategory;
+    const nextLaunchType = patch.launchType ?? initialLaunchType;
+    const nextSort = patch.sort ?? initialSort;
     const nextByok = patch.byok ?? initialByok;
     const nextLocal = patch.local ?? initialLocal;
     const nextHideWrappers = patch.hideWrappers ?? initialHideWrappers;
+    const nextHasBenchmark = patch.hasBenchmark ?? initialHasBenchmark;
+    const nextActiveOnly = patch.activeOnly ?? initialActiveOnly;
 
     if (nextQuery) {
       params.set("q", nextQuery);
@@ -138,6 +166,18 @@ export function FeedFilterControls({
       params.delete("category");
     }
 
+    if (nextLaunchType !== "all") {
+      params.set("launch", nextLaunchType);
+    } else {
+      params.delete("launch");
+    }
+
+    if (nextSort !== "newest") {
+      params.set("sort", nextSort);
+    } else {
+      params.delete("sort");
+    }
+
     if (nextByok) {
       params.set("byok", "1");
     } else {
@@ -154,6 +194,18 @@ export function FeedFilterControls({
       params.set("hideWrappers", "1");
     } else {
       params.delete("hideWrappers");
+    }
+
+    if (nextHasBenchmark) {
+      params.set("benchmark", "1");
+    } else {
+      params.delete("benchmark");
+    }
+
+    if (nextActiveOnly) {
+      params.set("activeOnly", "1");
+    } else {
+      params.delete("activeOnly");
     }
 
     const queryString = params.toString();
@@ -173,6 +225,19 @@ export function FeedFilterControls({
     }
   }
 
+  function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      if (query) {
+        setQuery("");
+        if (initialQuery) {
+          updateUrlParams({ query: "" });
+        }
+      } else {
+        searchInputRef.current?.blur();
+      }
+    }
+  }
+
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     updateUrlParams({ query });
@@ -185,9 +250,13 @@ export function FeedFilterControls({
       source: "",
       pricing: "all",
       category: "all",
+      launchType: "all",
+      sort: "newest",
       byok: false,
       local: false,
       hideWrappers: false,
+      hasBenchmark: false,
+      activeOnly: false,
     });
   }
 
@@ -230,6 +299,7 @@ export function FeedFilterControls({
               type="search"
               value={query}
               onChange={handleQueryChange}
+              onKeyDown={handleSearchKeyDown}
               placeholder="Search tools, taglines, models, or sources..."
               className="min-h-10 w-full rounded-xl border border-zinc-800 bg-zinc-900/90 py-2 pr-9 pl-9 text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors hover:border-zinc-700 focus-visible:border-indigo-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
             />
@@ -251,121 +321,188 @@ export function FeedFilterControls({
           </button>
         </form>
 
-        {/* Dropdown Filters */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
-          <div className="min-w-0">
-            <label htmlFor="briefings-pricing-filter" className="sr-only">
-              Filter by pricing
-            </label>
-            <select
-              id="briefings-pricing-filter"
-              value={initialPricing}
-              onChange={(event) =>
-                updateUrlParams({
-                  pricing: event.target.value as PricingTier | "all",
-                })
-              }
-              disabled={isPending}
-              className={selectClasses}
-            >
-              <option value="all" className="bg-zinc-950 text-zinc-100">
-                All pricing
+        {/* Sort Selector */}
+        <div className="min-w-0 shrink-0">
+          <label htmlFor="briefings-sort-filter" className="sr-only">
+            Sort tools
+          </label>
+          <select
+            id="briefings-sort-filter"
+            value={initialSort}
+            onChange={(event) =>
+              updateUrlParams({
+                sort: event.target.value as FeedSortOption,
+              })
+            }
+            disabled={isPending}
+            className={selectClasses}
+          >
+            {FEED_SORT_OPTIONS.map((option) => (
+              <option
+                key={option}
+                value={option}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                Sort: {FEED_SORT_LABELS[option]}
               </option>
-              {initialPricing !== "all" &&
-                !pricingTiers.includes(initialPricing) && (
-                  <option
-                    value={initialPricing}
-                    className="bg-zinc-950 text-zinc-100"
-                  >
-                    {PRICING_TIER_LABELS[initialPricing]}
-                  </option>
-                )}
-              {pricingTiers.map((tier) => (
-                <option
-                  key={tier}
-                  value={tier}
-                  className="bg-zinc-950 text-zinc-100"
-                >
-                  {PRICING_TIER_LABELS[tier]}
-                </option>
-              ))}
-            </select>
-          </div>
+            ))}
+          </select>
+        </div>
+      </div>
 
-          <div className="min-w-0">
-            <label htmlFor="briefings-category-filter" className="sr-only">
-              Filter by category
-            </label>
-            <select
-              id="briefings-category-filter"
-              value={initialCategory}
-              onChange={(event) =>
-                updateUrlParams({
-                  category: event.target.value as ToolCategory | "all",
-                })
-              }
-              disabled={isPending}
-              className={selectClasses}
-            >
-              <option value="all" className="bg-zinc-950 text-zinc-100">
-                All categories
-              </option>
-              {initialCategory !== "all" &&
-                !categories.includes(initialCategory) && (
-                  <option
-                    value={initialCategory}
-                    className="bg-zinc-950 text-zinc-100"
-                  >
-                    {TOOL_CATEGORY_LABELS[initialCategory]}
-                  </option>
-                )}
-              {categories.map((category) => (
+      {/* Dropdown Filters */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="min-w-0">
+          <label htmlFor="briefings-pricing-filter" className="sr-only">
+            Filter by pricing
+          </label>
+          <select
+            id="briefings-pricing-filter"
+            value={initialPricing}
+            onChange={(event) =>
+              updateUrlParams({
+                pricing: event.target.value as PricingTier | "all",
+              })
+            }
+            disabled={isPending}
+            className={`${selectClasses} sm:w-full`}
+          >
+            <option value="all" className="bg-zinc-950 text-zinc-100">
+              All pricing
+            </option>
+            {initialPricing !== "all" &&
+              !pricingTiers.includes(initialPricing) && (
                 <option
-                  key={category}
-                  value={category}
+                  value={initialPricing}
                   className="bg-zinc-950 text-zinc-100"
                 >
-                  {TOOL_CATEGORY_LABELS[category]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="min-w-0">
-            <label htmlFor="briefings-source-filter" className="sr-only">
-              Filter by source
-            </label>
-            <select
-              id="briefings-source-filter"
-              value={initialSource}
-              onChange={(event) =>
-                updateUrlParams({ source: event.target.value })
-              }
-              disabled={isPending}
-              className={selectClasses}
-            >
-              <option value="" className="bg-zinc-950 text-zinc-100">
-                All sources
-              </option>
-              {initialSource && !sources.includes(initialSource) && (
-                <option
-                  value={initialSource}
-                  className="bg-zinc-950 text-zinc-100"
-                >
-                  {initialSource}
+                  {PRICING_TIER_LABELS[initialPricing]}
                 </option>
               )}
-              {sources.map((source) => (
+            {pricingTiers.map((tier) => (
+              <option
+                key={tier}
+                value={tier}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                {PRICING_TIER_LABELS[tier]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="briefings-category-filter" className="sr-only">
+            Filter by category
+          </label>
+          <select
+            id="briefings-category-filter"
+            value={initialCategory}
+            onChange={(event) =>
+              updateUrlParams({
+                category: event.target.value as ToolCategory | "all",
+              })
+            }
+            disabled={isPending}
+            className={`${selectClasses} sm:w-full`}
+          >
+            <option value="all" className="bg-zinc-950 text-zinc-100">
+              All categories
+            </option>
+            {initialCategory !== "all" &&
+              !categories.includes(initialCategory) && (
                 <option
-                  key={source}
-                  value={source}
+                  value={initialCategory}
                   className="bg-zinc-950 text-zinc-100"
                 >
-                  {source}
+                  {TOOL_CATEGORY_LABELS[initialCategory]}
                 </option>
-              ))}
-            </select>
-          </div>
+              )}
+            {categories.map((category) => (
+              <option
+                key={category}
+                value={category}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                {TOOL_CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="briefings-launch-filter" className="sr-only">
+            Filter by launch type
+          </label>
+          <select
+            id="briefings-launch-filter"
+            value={initialLaunchType}
+            onChange={(event) =>
+              updateUrlParams({
+                launchType: event.target.value as LaunchType | "all",
+              })
+            }
+            disabled={isPending}
+            className={`${selectClasses} sm:w-full`}
+          >
+            <option value="all" className="bg-zinc-950 text-zinc-100">
+              All launch types
+            </option>
+            {initialLaunchType !== "all" &&
+              !launchTypes.includes(initialLaunchType) && (
+                <option
+                  value={initialLaunchType}
+                  className="bg-zinc-950 text-zinc-100"
+                >
+                  {LAUNCH_TYPE_LABELS[initialLaunchType]}
+                </option>
+              )}
+            {launchTypes.map((launchType) => (
+              <option
+                key={launchType}
+                value={launchType}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                {LAUNCH_TYPE_LABELS[launchType]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="min-w-0">
+          <label htmlFor="briefings-source-filter" className="sr-only">
+            Filter by source
+          </label>
+          <select
+            id="briefings-source-filter"
+            value={initialSource}
+            onChange={(event) =>
+              updateUrlParams({ source: event.target.value })
+            }
+            disabled={isPending}
+            className={`${selectClasses} sm:w-full`}
+          >
+            <option value="" className="bg-zinc-950 text-zinc-100">
+              All sources
+            </option>
+            {initialSource && !sources.includes(initialSource) && (
+              <option
+                value={initialSource}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                {initialSource}
+              </option>
+            )}
+            {sources.map((source) => (
+              <option
+                key={source}
+                value={source}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                {source}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -418,6 +555,38 @@ export function FeedFilterControls({
             }`}
           >
             Runs Locally
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={initialHasBenchmark}
+            disabled={isPending}
+            onClick={() =>
+              updateUrlParams({ hasBenchmark: !initialHasBenchmark })
+            }
+            className={`${toggleBaseClasses} ${
+              initialHasBenchmark
+                ? "border-indigo-500/45 bg-indigo-500/15 text-indigo-200"
+                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+            }`}
+          >
+            Has Benchmark
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={initialActiveOnly}
+            disabled={isPending}
+            onClick={() =>
+              updateUrlParams({ activeOnly: !initialActiveOnly })
+            }
+            className={`${toggleBaseClasses} ${
+              initialActiveOnly
+                ? "border-teal-500/45 bg-teal-500/15 text-teal-200"
+                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+            }`}
+          >
+            Active Only
           </button>
         </div>
 
