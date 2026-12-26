@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BenchmarkPreview } from "@/components/BenchmarkPreview";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { ShareToolButton } from "@/components/ShareToolButton";
+import { CompareToggleButton } from "@/components/ToolCompareProvider";
 import { ToolTrustBadges } from "@/components/ToolTrustBadges";
 import { UpvoteButton } from "@/components/UpvoteButton";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
@@ -230,7 +231,8 @@ export function BriefingCard({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <CompareToggleButton update={update} upvoteCount={upvoteCount} />
           <ShareToolButton
             toolId={update.id}
             toolTitle={update.title}
