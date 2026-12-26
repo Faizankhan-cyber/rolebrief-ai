@@ -1,56 +1,65 @@
 [
   {
-    "name": "OpenAI News",
-    "url": "https://openai.com/news/rss.xml",
-    "category": "ai-models",
+    "name": "Product Hunt",
+    "url": "https://www.producthunt.com/feed",
+    "category": "launch-directory",
+    "source_type": "rss",
     "enabled": true
   },
   {
-    "name": "Google AI Blog",
-    "url": "https://blog.google/technology/ai/rss/",
-    "category": "ai-models",
+    "name": "Show HN",
+    "url": "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=30",
+    "category": "launch-directory",
+    "source_type": "hn_show",
+    "enabled": true
+  },
+  {
+    "name": "GitHub Trending",
+    "url": "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml",
+    "category": "open-source",
+    "source_type": "rss",
+    "enabled": true
+  },
+  {
+    "name": "r/LocalLLaMA",
+    "url": "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day",
+    "category": "open-source",
+    "source_type": "rss",
+    "enabled": true
+  },
+  {
+    "name": "r/SideProject",
+    "url": "https://www.reddit.com/r/SideProject/top/.rss?t=day",
+    "category": "launch-directory",
+    "source_type": "rss",
     "enabled": true
   },
   {
     "name": "Hugging Face Blog",
     "url": "https://huggingface.co/blog/feed.xml",
-    "category": "ai-models",
+    "category": "open-source",
+    "source_type": "rss",
     "enabled": true
   },
   {
-    "name": "AWS News Blog",
-    "url": "https://aws.amazon.com/blogs/aws/feed/",
-    "category": "cloud-devops",
+    "name": "GitHub Changelog",
+    "url": "https://github.blog/changelog/feed/",
+    "category": "dev-tools",
+    "source_type": "rss",
     "enabled": true
   },
   {
-    "name": "Microsoft Azure Blog",
-    "url": "https://azure.microsoft.com/en-us/blog/feed/",
-    "category": "cloud-devops",
+    "name": "OpenAI Releases",
+    "url": "https://openai.com/news/rss.xml",
+    "category": "ai-releases",
+    "source_type": "rss",
     "enabled": true
   },
   {
-    "name": "Cloudflare Blog",
-    "url": "https://blog.cloudflare.com/rss/",
-    "category": "cloud-devops",
-    "enabled": true
-  },
-  {
-    "name": "The Hacker News",
-    "url": "https://feeds.feedburner.com/TheHackersNews",
-    "category": "cybersecurity",
-    "enabled": true
-  },
-  {
-    "name": "CISA Cybersecurity Advisories",
-    "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
-    "category": "cybersecurity",
-    "enabled": true
-  },
-  {
-    "name": "GitHub Blog",
-    "url": "https://github.blog/feed/",
-    "category": "software-engineering",
+    "name": "Google AI Releases",
+    "url": "https://blog.google/technology/ai/rss/",
+    "category": "ai-releases",
+    "source_type": "rss",
     "enabled": true
   }
 ]

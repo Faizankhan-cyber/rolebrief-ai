@@ -124,3 +124,17 @@ def test_load_sources_rejects_invalid_source_type(tmp_path: Path):
 
     with pytest.raises(ValueError, match="source_type"):
         load_sources(cfg)
+
+
+def test_default_sources_json_loads_valid_v2_launch_sources():
+    sources_file = Path(__file__).resolve().parent.parent / "sources.json"
+    sources = load_sources(sources_file)
+
+    assert len(sources) >= 6
+    names = {source.name for source in sources}
+    assert "Product Hunt" in names
+    assert "Show HN" in names
+    assert "GitHub Trending" in names
+    assert any(source.source_type == "hn_show" for source in sources)
+    assert all(source.enabled for source in sources)
+
