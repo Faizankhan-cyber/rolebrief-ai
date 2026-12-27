@@ -267,6 +267,7 @@ async function ToolDetailContent({ params }: { params: ToolPageParams }) {
             supportsByok={update.supports_byok}
             supportsLocal={update.supports_local}
             healthStatus={update.health_status}
+            interactive
           />
 
           {/* Primary Actions */}

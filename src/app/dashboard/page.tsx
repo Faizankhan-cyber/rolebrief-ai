@@ -6,13 +6,17 @@ import { DefaultRoleSwitcher } from "@/components/DefaultRoleSwitcher";
 import { ExportStackButton } from "@/components/ExportStackButton";
 import { FeedFilterControls } from "@/components/FeedFilterControls";
 import { FeedStatsBar } from "@/components/FeedStatsBar";
+import { FeedSubscribeMenu } from "@/components/FeedSubscribeMenu";
 import { GuestDashboard } from "@/components/dashboard/GuestDashboard";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
+import { LoadMoreControls } from "@/components/LoadMoreControls";
 import { RoleFilterBar } from "@/components/RoleFilterBar";
 import { StreamTabs } from "@/components/StreamTabs";
+import { SubmitToolModal } from "@/components/SubmitToolModal";
 import { ToolCompareProvider } from "@/components/ToolCompareProvider";
 import { getBookmarkedBriefings, getUserBookmarkIds } from "@/lib/bookmarks";
 import { SUPPORTED_ROLES, getRoleAccent } from "@/lib/roles";
+import { getUserSubmissions } from "@/lib/submissions";
 import { createClient } from "@/lib/supabase/server";
 import {
   parseArchitectureFilter,
@@ -33,6 +37,7 @@ import {
   getFeedStats,
   getLastUpdatedAt,
   getStreamCounts,
+  parseFeedLimit,
   sortBriefings,
 } from "@/lib/updates";
 import { getUpvoteSummary } from "@/lib/upvotes";
@@ -53,6 +58,7 @@ type DashboardSearchParams = Promise<{
   hideWrappers?: string | string[];
   benchmark?: string | string[];
   activeOnly?: string | string[];
+  limit?: string | string[];
 }>;
 
 type DashboardPageProps = {
@@ -177,12 +183,18 @@ async function DashboardContent({
       activeActiveOnly
   );
 
-  const [bookmarkIds, { updates, error }] = await Promise.all([
-    getUserBookmarkIds(user.id),
-    activeView === "saved"
-      ? getBookmarkedBriefings(user.id, { role: activeRole })
-      : getBriefings({ role: activeRole }),
-  ]);
+  const activeLimit = parseFeedLimit(
+    typeof params.limit === "string" ? params.limit : null
+  );
+
+  const [bookmarkIds, userSubmissions, { updates, totalCount, hasMore, error }] =
+    await Promise.all([
+      getUserBookmarkIds(user.id),
+      getUserSubmissions(user.id, 6),
+      activeView === "saved"
+        ? getBookmarkedBriefings(user.id, { role: activeRole })
+        : getBriefings({ role: activeRole, limit: activeLimit }),
+    ]);
 
   const availableSources = getAvailableSources(updates);
   const availableCategories = getAvailableCategories(updates);
@@ -280,9 +292,12 @@ async function DashboardContent({
           </p>
         </div>
 
-        {/* Default role switcher + metadata strip */}
+        {/* Default role switcher + submit + metadata strip */}
         <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:w-auto sm:items-end">
-          <DefaultRoleSwitcher currentRole={userRole ?? ""} />
+          <div className="flex flex-wrap items-center gap-2">
+            <DefaultRoleSwitcher currentRole={userRole ?? ""} />
+            <SubmitToolModal recentSubmissions={userSubmissions} />
+          </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
             <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-medium text-zinc-300 tabular-nums">
               {hasActiveFilters
@@ -295,6 +310,7 @@ async function DashboardContent({
                 <span className="font-medium text-zinc-200">{lastUpdated}</span>
               </span>
             )}
+            <FeedSubscribeMenu activeRole={activeRole} />
             <KeyboardShortcutsModal />
           </div>
         </div>
@@ -510,6 +526,14 @@ async function DashboardContent({
                 />
               ))}
             </div>
+            {activeView === "feed" && (
+              <LoadMoreControls
+                loadedCount={updates.length}
+                totalCount={totalCount ?? updates.length}
+                currentLimit={activeLimit}
+                hasMore={Boolean(hasMore)}
+              />
+            )}
           </section>
         </ToolCompareProvider>
       )}
