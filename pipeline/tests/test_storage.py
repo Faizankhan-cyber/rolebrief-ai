@@ -262,3 +262,33 @@ def test_upsert_briefings_posts_with_on_conflict_and_prefer_header():
         "https://example.com/1",
         "https://example.com/2",
     ]
+
+
+def test_get_records_for_health_check_and_update_health_status():
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        if request.method == "GET":
+            return httpx.Response(
+                200,
+                json=[{"id": "uuid-1", "source_url": "https://example.com/1"}],
+            )
+        return httpx.Response(204)
+
+    with mock_client(handler) as client:
+        storage = SupabaseStorage("https://proj.supabase.co", "sb_secret_123", client=client)
+        rows = storage.get_records_for_health_check(limit=10)
+        storage.update_health_status("uuid-1", "stale_90d", PUBLISHED_AT)
+
+    assert len(rows) == 1
+    assert captured[0].method == "GET"
+    assert captured[0].url.params["limit"] == "10"
+    assert captured[1].method == "PATCH"
+    assert captured[1].url.params["id"] == "eq.uuid-1"
+    patch_body = json.loads(captured[1].content.decode("utf-8"))
+    assert patch_body == {
+        "health_status": "stale_90d",
+        "last_checked_at": "2026-12-08T15:30:00+00:00",
+    }
+

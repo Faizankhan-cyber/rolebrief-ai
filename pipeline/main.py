@@ -10,7 +10,7 @@ import httpx
 
 from pipeline.fetcher import fetch_all_feeds
 from pipeline.filters import apply_filters
-from pipeline.health import verify_briefings_health
+from pipeline.health import recheck_existing_records, verify_briefings_health
 from pipeline.models import CuratedBriefing, RawArticle, load_sources
 from pipeline.storage import SupabaseStorage, briefing_to_row
 from pipeline.summarizer import summarize_articles
@@ -93,6 +93,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Run HTTP reachability checks on curated tool URLs before upserting.",
+    )
+    parser.add_argument(
+        "--recheck-existing",
+        action="store_true",
+        default=False,
+        help="Re-verify URL health and 90-day staleness for stored tools in public.updates.",
+    )
+    parser.add_argument(
+        "--recheck-limit",
+        type=int,
+        default=25,
+        help="Maximum stored tools to recheck when --recheck-existing is set (default: 25).",
     )
     parser.add_argument(
         "--dry-run",
@@ -195,6 +207,22 @@ def _iter_chunks(articles: list[RawArticle], chunk_size: int) -> list[list[RawAr
     return [articles[i : i + size] for i in range(0, len(articles), size)]
 
 
+def _recheck_stored_tools(storage: SupabaseStorage, limit: int) -> int:
+    records = storage.get_records_for_health_check(limit=limit)
+    if not records:
+        return 0
+    results = recheck_existing_records(records)
+    updated = 0
+    for record_id, health_status, checked_at in results:
+        try:
+            storage.update_health_status(record_id, health_status, checked_at)
+            updated += 1
+        except httpx.HTTPError as exc:
+            logger.warning("Failed to update health for %s: %s", record_id, exc)
+    logger.info("Rechecked health for %d stored tools", updated)
+    return updated
+
+
 def run_pipeline(
     *,
     sources_path: Path,
@@ -207,6 +235,8 @@ def run_pipeline(
     batch_size: int = 5,
     enable_relevance_filter: bool = True,
     check_health: bool = False,
+    recheck_existing: bool = False,
+    recheck_limit: int = 25,
     dry_run: bool = False,
     as_json: bool = False,
 ) -> int:
@@ -267,6 +297,8 @@ def run_pipeline(
             filtered = _apply_limit(filtered, limit)
 
             if not filtered:
+                if recheck_existing:
+                    _recheck_stored_tools(storage, recheck_limit)
                 logger.info("No new articles to summarize.")
                 if as_json:
                     print("[]")
@@ -309,6 +341,9 @@ def run_pipeline(
                 if chunk_briefings:
                     total_upserted += storage.upsert_briefings(chunk_briefings)
                     all_briefings.extend(chunk_briefings)
+
+            if recheck_existing:
+                _recheck_stored_tools(storage, recheck_limit)
 
             logger.info(
                 "Pipeline summary: fetched=%d, new_after_filter=%d, curated=%d, upserted=%d",
@@ -354,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
         batch_size=args.batch_size,
         enable_relevance_filter=not args.no_relevance_filter,
         check_health=args.check_health,
+        recheck_existing=args.recheck_existing,
+        recheck_limit=args.recheck_limit,
         dry_run=args.dry_run,
         as_json=args.json,
     )

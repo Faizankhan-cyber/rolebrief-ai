@@ -180,3 +180,36 @@ class SupabaseStorage:
 
         logger.info("Upserted %d briefings into public.updates", count)
         return count
+
+    def get_records_for_health_check(self, *, limit: int = 25) -> list[dict[str, object]]:
+        """Fetch stored updates ordered by oldest/unchecked last_checked_at."""
+        response = self._client.get(
+            self._updates_url,
+            params={
+                "select": "id,source_url,tool_url,published_at,health_status,last_checked_at",
+                "order": "last_checked_at.asc.nullsfirst,published_at.desc",
+                "limit": str(max(1, limit)),
+            },
+            headers=self._headers,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        return [row for row in rows if isinstance(row, dict)]
+
+    def update_health_status(
+        self,
+        record_id: str,
+        health_status: str,
+        last_checked_at: datetime,
+    ) -> None:
+        """Patch health_status and last_checked_at on a single public.updates row."""
+        response = self._client.patch(
+            self._updates_url,
+            params={"id": f"eq.{record_id}"},
+            headers={**self._headers, "Prefer": "return=minimal"},
+            json={
+                "health_status": health_status,
+                "last_checked_at": _to_utc_iso(last_checked_at),
+            },
+        )
+        response.raise_for_status()
