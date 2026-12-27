@@ -104,3 +104,90 @@ def test_run_pipeline_invokes_health_verifier_when_enabled(monkeypatch, tmp_path
     assert health_called is True
     out = capsys.readouterr().out
     assert '"title": "KubeWhisper"' in out
+
+
+def test_build_parser_parses_resilience_flags():
+    parser = pipeline_main.build_parser()
+    args = parser.parse_args(
+        [
+            "--batch-size",
+            "3",
+            "--timeout-seconds",
+            "30",
+            "--fallback-model",
+            "gemini-2.5-flash",
+            "--no-relevance-filter",
+        ]
+    )
+    assert args.batch_size == 3
+    assert args.timeout_seconds == 30.0
+    assert args.fallback_model == "gemini-2.5-flash"
+    assert args.no_relevance_filter is True
+
+
+def test_run_pipeline_upserts_incrementally_by_batch_size(monkeypatch, tmp_path: Path):
+    sources_path = tmp_path / "sources.json"
+    sources_path.write_text("[]", encoding="utf-8")
+
+    now = datetime.now(timezone.utc)
+    raw_articles = [
+        RawArticle(
+            title=f"AI Tool {i}",
+            source_name="Show HN",
+            source_url=f"https://news.ycombinator.com/item?id={i}",
+            published_at=now,
+            raw_summary="Open-source AI agent CLI",
+            category="launch-directory",
+        )
+        for i in range(5)
+    ]
+
+    upsert_batches: list[int] = []
+
+    class FakeStorage:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def get_existing_urls(self):
+            return set()
+
+        def upsert_briefings(self, items):
+            upsert_batches.append(len(items))
+            return len(items)
+
+    def fake_summarize(items, **kwargs):
+        return [
+            CuratedBriefing(
+                title=a.title,
+                source_name=a.source_name,
+                source_url=a.source_url,
+                published_at=a.published_at,
+                roles=["software-developer"],
+                summary="Summary",
+                why_it_matters="Matters",
+            )
+            for a in items
+        ]
+
+    monkeypatch.setattr(
+        pipeline_main,
+        "load_sources",
+        lambda path: [FeedSource(name="Show HN", url="https://example.com", category="launch")],
+    )
+    monkeypatch.setattr(pipeline_main, "fetch_all_feeds", lambda sources: raw_articles)
+    monkeypatch.setattr(pipeline_main.SupabaseStorage, "from_env", classmethod(lambda cls: FakeStorage()))
+    monkeypatch.setattr(pipeline_main, "summarize_articles", fake_summarize)
+
+    exit_code = pipeline_main.run_pipeline(
+        sources_path=sources_path,
+        max_age_hours=48,
+        max_per_source=10,
+        batch_size=2,
+    )
+
+    assert exit_code == 0
+    assert upsert_batches == [2, 2, 1]
+

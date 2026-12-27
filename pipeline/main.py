@@ -65,6 +65,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Seconds to pause between Gemini API calls (default: 12.5).",
     )
     parser.add_argument(
+        "--timeout-seconds",
+        type=float,
+        default=45.0,
+        help="Per-request timeout in seconds for Gemini API calls (default: 45.0).",
+    )
+    parser.add_argument(
+        "--fallback-model",
+        type=str,
+        default=None,
+        help="Optional fallback Gemini model used if the primary model fails retries.",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=5,
+        help="Upsert curated tools to Supabase incrementally every N candidates (default: 5).",
+    )
+    parser.add_argument(
+        "--no-relevance-filter",
+        action="store_true",
+        default=False,
+        help="Disable the pre-LLM AI/tool keyword relevance filter.",
+    )
+    parser.add_argument(
         "--check-health",
         action="store_true",
         default=False,
@@ -166,6 +190,11 @@ def _apply_limit(articles: list[RawArticle], limit: int | None) -> list[RawArtic
     return articles[: max(0, limit)]
 
 
+def _iter_chunks(articles: list[RawArticle], chunk_size: int) -> list[list[RawArticle]]:
+    size = max(1, chunk_size)
+    return [articles[i : i + size] for i in range(0, len(articles), size)]
+
+
 def run_pipeline(
     *,
     sources_path: Path,
@@ -173,6 +202,10 @@ def run_pipeline(
     max_per_source: int,
     limit: int | None = None,
     delay_seconds: float = 12.5,
+    timeout_seconds: float = 45.0,
+    fallback_model: str | None = None,
+    batch_size: int = 5,
+    enable_relevance_filter: bool = True,
     check_health: bool = False,
     dry_run: bool = False,
     as_json: bool = False,
@@ -197,6 +230,7 @@ def run_pipeline(
             raw_articles,
             max_age_hours=max_age_hours,
             max_per_source=max_per_source,
+            enable_relevance_filter=enable_relevance_filter,
         )
         filtered = _apply_limit(filtered, limit)
         logger.info("%d articles remained after filtering (dry-run)", len(filtered))
@@ -228,6 +262,7 @@ def run_pipeline(
                 max_age_hours=max_age_hours,
                 max_per_source=max_per_source,
                 existing_urls=existing_urls,
+                enable_relevance_filter=enable_relevance_filter,
             )
             filtered = _apply_limit(filtered, limit)
 
@@ -239,36 +274,60 @@ def run_pipeline(
                     print("No new articles to summarize.")
                 return 0
 
+            chunks = _iter_chunks(filtered, batch_size)
             logger.info(
-                "Analyzing %d new candidates with Gemini (delay=%.1fs)",
+                "Analyzing %d new candidates in %d batch(es) with Gemini (delay=%.1fs, timeout=%.0fs)",
                 len(filtered),
+                len(chunks),
                 delay_seconds,
+                timeout_seconds,
             )
-            briefings = summarize_articles(filtered, delay_seconds=delay_seconds)
 
-            if check_health and briefings:
-                logger.info("Checking URL reachability for %d curated tools", len(briefings))
-                briefings = verify_briefings_health(briefings)
+            all_briefings: list[CuratedBriefing] = []
+            total_upserted = 0
 
-            upserted = storage.upsert_briefings(briefings)
+            for chunk_index, chunk in enumerate(chunks, start=1):
+                summarize_kwargs: dict[str, object] = {
+                    "delay_seconds": delay_seconds,
+                }
+                if timeout_seconds != 45.0:
+                    summarize_kwargs["timeout_seconds"] = timeout_seconds
+                if fallback_model is not None:
+                    summarize_kwargs["fallback_model"] = fallback_model
+
+                chunk_briefings = summarize_articles(chunk, **summarize_kwargs)  # type: ignore[arg-type]
+
+                if check_health and chunk_briefings:
+                    logger.info(
+                        "Checking URL reachability for %d curated tools (batch %d/%d)",
+                        len(chunk_briefings),
+                        chunk_index,
+                        len(chunks),
+                    )
+                    chunk_briefings = verify_briefings_health(chunk_briefings)
+
+                if chunk_briefings:
+                    total_upserted += storage.upsert_briefings(chunk_briefings)
+                    all_briefings.extend(chunk_briefings)
+
             logger.info(
                 "Pipeline summary: fetched=%d, new_after_filter=%d, curated=%d, upserted=%d",
                 len(raw_articles),
                 len(filtered),
-                len(briefings),
-                upserted,
+                len(all_briefings),
+                total_upserted,
             )
 
             if as_json:
                 print(
                     json.dumps(
-                        [briefing_to_row(b) for b in briefings],
+                        [briefing_to_row(b) for b in all_briefings],
                         indent=2,
                         ensure_ascii=False,
                     )
                 )
             else:
-                print(format_briefings_text(briefings))
+                print(format_briefings_text(all_briefings))
 
             return 0
     except ValueError as exc:
@@ -290,6 +349,10 @@ def main(argv: list[str] | None = None) -> int:
         max_per_source=args.max_per_source,
         limit=args.limit,
         delay_seconds=args.delay_seconds,
+        timeout_seconds=args.timeout_seconds,
+        fallback_model=args.fallback_model,
+        batch_size=args.batch_size,
+        enable_relevance_filter=not args.no_relevance_filter,
         check_health=args.check_health,
         dry_run=args.dry_run,
         as_json=args.json,
