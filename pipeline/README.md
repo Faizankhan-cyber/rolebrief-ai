@@ -33,11 +33,11 @@ storage.py       (idempotent PostgREST upsert to public.updates on source_url)
 | `pipeline/models.py` | v2 metadata constants (`PRICING_TIERS`, `TOOL_CATEGORIES`, `LAUNCH_TYPES`, `TOOL_STREAMS`, `ARCHITECTURE_TYPES`, `HEALTH_STATUSES`), normalizers, `FeedSource`, `RawArticle`, `CuratedBriefing`, and `load_sources()` |
 | `pipeline/sources.json` | Enabled v2 launch sources (Product Hunt, Show HN, GitHub Trending, r/LocalLLaMA, r/SideProject, Hugging Face, GitHub Changelog, OpenAI & Google AI releases) |
 | `pipeline/fetcher.py` | RSS/Atom and Algolia Show HN API fetching, HTML stripping, UTC date parsing, and GitHub repo URL extraction |
-| `pipeline/filters.py` | URL canonicalization, recency window (`48h`), batch/DB deduplication, and per-source capping |
-| `pipeline/summarizer.py` | Gemini strict launch gatekeeper (`is_tool_launch`), structured v2 tool analyst (`BriefingLLMOutput`), enum normalization, and request pacing |
-| `pipeline/health.py` | Lightweight HEAD/GET tool URL reachability verifier (`active` / `offline` / `unknown`) with UTC `last_checked_at` stamping |
-| `pipeline/storage.py` | `SupabaseStorage` PostgREST client (`get_existing_urls`, `upsert_briefings`, full v2 `briefing_to_row`) |
-| `pipeline/main.py` | CLI entry point (`--dry-run`, `--check-health`, `--json`, `--limit`, `--delay-seconds`, `--verbose`) |
+| `pipeline/filters.py` | URL canonicalization, 48h recency cutoff, pre-LLM AI/tool relevance filter, batch/DB deduplication, and per-source capping |
+| `pipeline/summarizer.py` | Gemini strict launch gatekeeper (`is_tool_launch`), structured v2 tool analyst (`BriefingLLMOutput`), per-request timeout, 503/429 exponential backoff, and fallback model |
+| `pipeline/health.py` | Lightweight HEAD/GET tool URL reachability verifier (`active` / `stale_90d` / `offline` / `unknown`) plus `recheck_existing_records()` |
+| `pipeline/storage.py` | `SupabaseStorage` PostgREST client (`get_existing_urls`, `upsert_briefings`, `get_records_for_health_check`, `update_health_status`) |
+| `pipeline/main.py` | CLI entry point with incremental batch upserts (`--batch-size`, `--timeout-seconds`, `--fallback-model`, `--no-relevance-filter`, `--check-health`, `--recheck-existing`, `--recheck-limit`, `--dry-run`, `--json`) |
 | `pipeline/tests/` | Offline `pytest` unit test suite (`test_models`, `test_fetcher`, `test_filters`, `test_summarizer`, `test_health`, `test_storage`, `test_main`) |
 
 ## Local Setup & Commands
@@ -56,6 +56,7 @@ Add the backend pipeline variables to `.env.local` (see `.env.example`):
 ```env
 GEMINI_API_KEY=...
 GEMINI_MODEL=gemini-3.8-flash
+GEMINI_FALLBACK_MODEL=gemini-2.5-flash
 SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_...
 ```
@@ -69,8 +70,8 @@ python -m pipeline.main --dry-run
 # Preview up to 5 filtered candidates as JSON
 python -m pipeline.main --dry-run --json --limit 5
 
-# Run live ingestion with Gemini gatekeeper, health checks, and Supabase upsert
-python -m pipeline.main --limit 10 --check-health
+# Run live ingestion with Gemini gatekeeper, health checks, existing rechecks, and incremental batch upserts
+python -m pipeline.main --limit 20 --check-health --recheck-existing --batch-size 5
 
 # Run the offline unit test suite
 python -m pytest pipeline/tests -v
@@ -79,4 +80,4 @@ python -m pytest pipeline/tests -v
 ## Automation (GitHub Actions)
 
 - **`.github/workflows/pipeline-ci.yml`**: Runs `python -m pytest pipeline/tests -v` on pushes and pull requests to `main` touching `pipeline/**` or the workflow itself (plus `workflow_dispatch`).
-- **`.github/workflows/daily-briefing.yml`**: Runs the live pipeline daily at **02:00 UTC (7:30 AM IST)** (`cron: "0 2 * * *"`), and supports manual `workflow_dispatch` runs with `limit` (default `"20"`) and `dry_run` (default `false`) inputs.
+- **`.github/workflows/daily-briefing.yml`**: Runs the live pipeline daily at **02:00 UTC (7:30 AM IST)** (`cron: "0 2 * * *"`) with a 25-minute timeout, `--check-health`, `--recheck-existing`, `--batch-size 5`, and `GEMINI_FALLBACK_MODEL=gemini-2.5-flash`.
