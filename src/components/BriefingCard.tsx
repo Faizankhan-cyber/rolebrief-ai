@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BenchmarkPreview } from "@/components/BenchmarkPreview";
 import { BookmarkButton } from "@/components/BookmarkButton";
+import { CopyTextButton } from "@/components/CopyTextButton";
 import { ShareToolButton } from "@/components/ShareToolButton";
 import { CompareToggleButton } from "@/components/ToolCompareProvider";
 import { ToolTrustBadges } from "@/components/ToolTrustBadges";
@@ -168,9 +169,12 @@ export function BriefingCard({
         {/* Optional Action item */}
         {actionItem && (
           <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-              Try it in 2 minutes
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                Try it in 2 minutes
+              </p>
+              <CopyTextButton text={actionItem} />
+            </div>
             <p className="mt-1 break-words text-xs leading-relaxed text-zinc-200">
               {actionItem}
             </p>

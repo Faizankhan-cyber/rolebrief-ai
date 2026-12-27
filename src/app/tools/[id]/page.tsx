@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { BenchmarkPreview } from "@/components/BenchmarkPreview";
 import { BookmarkButton } from "@/components/BookmarkButton";
+import { CopyTextButton } from "@/components/CopyTextButton";
 import { ShareToolButton } from "@/components/ShareToolButton";
 import { ToolTrustBadges } from "@/components/ToolTrustBadges";
 import { UpvoteButton } from "@/components/UpvoteButton";
@@ -411,9 +412,12 @@ async function ToolDetailContent({ params }: { params: ToolPageParams }) {
 
           {update.action_item && (
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
-                Try It in 2 Minutes
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                  Try It in 2 Minutes
+                </h2>
+                <CopyTextButton text={update.action_item} />
+              </div>
               <p className="mt-1.5 text-sm leading-relaxed text-zinc-200">
                 {update.action_item}
               </p>

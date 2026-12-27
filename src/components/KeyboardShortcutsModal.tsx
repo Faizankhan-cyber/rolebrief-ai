@@ -11,6 +11,7 @@ const SHORTCUTS = [
   { key: "3", description: "Switch to AI Agents" },
   { key: "4", description: "Switch to Study & Productivity" },
   { key: "s", description: "Toggle Saved Stack view" },
+  { key: "n", description: "Open Submit Tool modal" },
   { key: "?", description: "Show or hide this shortcuts panel" },
 ];
 
