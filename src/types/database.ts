@@ -54,3 +54,21 @@ export interface Upvote {
   update_id: string;
   created_at: string;
 }
+
+export type ToolSubmissionStatus = "pending" | "approved" | "rejected";
+
+export interface ToolSubmission {
+  id: string;
+  user_id: string;
+  tool_name: string;
+  tool_url: string;
+  repo_url: string | null;
+  tagline: string;
+  stream: ToolStream;
+  pricing_tier: PricingTier;
+  supports_byok: boolean;
+  supports_local: boolean;
+  notes: string | null;
+  status: ToolSubmissionStatus;
+  created_at: string;
+}
