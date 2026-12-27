@@ -1,11 +1,36 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pipeline.models import RawArticle
 
 TRACKING_PARAMS = frozenset({"fbclid", "gclid", "ref", "source", "mc_cid", "mc_eid"})
 TRACKING_PREFIXES = ("utm_",)
+
+ALWAYS_RELEVANT_SOURCES = frozenset(
+    {
+        "openai news",
+        "openai releases",
+        "google ai blog",
+        "google ai releases",
+        "hugging face blog",
+        "r/localllama",
+    }
+)
+
+_RELEVANCE_KEYWORD_RE = re.compile(
+    r"\b("
+    r"ai|llm|llms|gpt|chatgpt|claude|anthropic|gemini|openai|llama|qwen|mistral|deepseek|"
+    r"ollama|vllm|agent|agents|agentic|mcp|rag|vector|pgvector|embedding|embeddings|"
+    r"inference|transformer|diffusion|multimodal|whisper|neural|copilot|prompt|prompts|"
+    r"eval|evals|benchmark|benchmarks|fine-?tun\w*|quantiz\w*|token|tokens|model|models|"
+    r"langgraph|langchain|sdk|cli|api|ide|devtool|devtools|codebase|compiler|debugger|"
+    r"kubernetes|k8s|terraform|devops|serverless|gpu|cuda|sandbox|siem|prompt\s+injection|"
+    r"cybersecurity|automation|workflow|workflows|assistant"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 def _is_tracking_param(key: str) -> bool:
@@ -52,6 +77,20 @@ def filter_recent(
     return [a for a in articles if _as_utc(a.published_at) >= cutoff]
 
 
+def is_relevant_candidate(article: RawArticle) -> bool:
+    """Fast pre-LLM heuristic to keep AI/developer tool launches and drop obvious noise."""
+    if article.source_name.strip().lower() in ALWAYS_RELEVANT_SOURCES:
+        return True
+
+    haystack = f"{article.title} {article.raw_summary}"
+    return bool(_RELEVANCE_KEYWORD_RE.search(haystack))
+
+
+def filter_relevant_candidates(articles: list[RawArticle]) -> list[RawArticle]:
+    """Drop obvious off-topic posts from general launch feeds before calling Gemini."""
+    return [article for article in articles if is_relevant_candidate(article)]
+
+
 def deduplicate_articles(
     articles: list[RawArticle],
     existing_urls: set[str] | None = None,
@@ -96,9 +135,13 @@ def apply_filters(
     max_per_source: int = 5,
     existing_urls: set[str] | None = None,
     now: datetime | None = None,
+    enable_relevance_filter: bool = False,
 ) -> list[RawArticle]:
-    """Sort newest-first, then filter by age, deduplicate, and cap per source."""
+    """Sort newest-first, then filter by age, optional relevance, deduplicate, and cap per source."""
     ordered = sorted(articles, key=lambda a: _as_utc(a.published_at), reverse=True)
     recent = filter_recent(ordered, max_age_hours=max_age_hours, now=now)
-    unique = deduplicate_articles(recent, existing_urls=existing_urls)
+    candidates = (
+        filter_relevant_candidates(recent) if enable_relevance_filter else recent
+    )
+    unique = deduplicate_articles(candidates, existing_urls=existing_urls)
     return cap_per_source(unique, max_per_source=max_per_source)

@@ -8,6 +8,8 @@ from pipeline.filters import (
     cap_per_source,
     deduplicate_articles,
     filter_recent,
+    filter_relevant_candidates,
+    is_relevant_candidate,
 )
 from pipeline.models import RawArticle
 
@@ -257,3 +259,59 @@ def test_apply_filters_end_to_end():
         "https://a.example.com/2",
         "https://b.example.com/1?a=1&b=2",
     ]
+
+
+# --- relevance pre-filter ---------------------------------------------------
+
+
+def test_is_relevant_candidate_keeps_ai_sources_and_drops_non_ai_noise():
+    ai_blog = make_article(
+        title="Weekly Lab Update",
+        source_name="OpenAI Releases",
+        raw_summary="Short announcement.",
+    )
+    ai_tool = make_article(
+        title="Show HN: LocalEval – offline LLM eval CLI",
+        source_name="Show HN",
+        raw_summary="Benchmark your prompts locally.",
+    )
+    vpn_noise = make_article(
+        title="armanlife/arman-vpn-client",
+        source_name="GitHub Trending",
+        raw_summary="Simple desktop VPN client.",
+    )
+    games_noise = make_article(
+        title="Show HN: Serious Games Week – poker, chess, Go, bridge",
+        source_name="Show HN",
+        raw_summary="Multiplayer card and board game tournament.",
+    )
+
+    assert is_relevant_candidate(ai_blog) is True
+    assert is_relevant_candidate(ai_tool) is True
+    assert is_relevant_candidate(vpn_noise) is False
+    assert is_relevant_candidate(games_noise) is False
+
+
+def test_apply_filters_drops_irrelevant_items_when_relevance_filter_enabled():
+    kept = make_article(
+        title="Show HN: MCPGuard CLI",
+        source_name="Show HN",
+        source_url="https://news.ycombinator.com/item?id=1",
+        raw_summary="Permission auditor for MCP servers.",
+    )
+    dropped = make_article(
+        title="Show HN: Macwho – Mac address vendor lookup",
+        source_name="Show HN",
+        source_url="https://news.ycombinator.com/item?id=2",
+        raw_summary="Offline OUI lookup tool for macOS.",
+    )
+
+    result = apply_filters(
+        [kept, dropped],
+        max_age_hours=48,
+        now=FIXED_NOW,
+        enable_relevance_filter=True,
+    )
+    assert [a.title for a in result] == ["Show HN: MCPGuard CLI"]
+    assert len(filter_relevant_candidates([kept, dropped])) == 1
+
