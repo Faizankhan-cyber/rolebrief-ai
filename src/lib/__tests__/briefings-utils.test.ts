@@ -223,3 +223,16 @@ describe("sortBriefings, getFeedStats, and getStreamCounts", () => {
     assert.equal(getLastUpdatedAt(tools), "2026-12-21T00:00:00Z");
   });
 });
+
+describe("parseFeedLimit", () => {
+  it("clamps feed limit between default and max bounds", async () => {
+    const { DEFAULT_FEED_LIMIT, MAX_FEED_LIMIT, parseFeedLimit } = await import(
+      "../briefings-utils.ts"
+    );
+    assert.equal(parseFeedLimit(null), DEFAULT_FEED_LIMIT);
+    assert.equal(parseFeedLimit("abc"), DEFAULT_FEED_LIMIT);
+    assert.equal(parseFeedLimit("5"), DEFAULT_FEED_LIMIT);
+    assert.equal(parseFeedLimit("48"), 48);
+    assert.equal(parseFeedLimit("999"), MAX_FEED_LIMIT);
+  });
+});

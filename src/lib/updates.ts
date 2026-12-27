@@ -7,6 +7,9 @@ import {
 
 export {
   BRIEFING_SELECT_COLUMNS,
+  DEFAULT_FEED_LIMIT,
+  FEED_LIMIT_STEP,
+  MAX_FEED_LIMIT,
   filterBriefings,
   getAvailableCategories,
   getAvailableLaunchTypes,
@@ -18,6 +21,7 @@ export {
   getPrimaryToolUrl,
   getStreamCounts,
   normalizeBriefingUpdate,
+  parseFeedLimit,
   sortBriefings,
   type BriefingUpdate,
   type FeedStats,
@@ -32,6 +36,8 @@ export type GetBriefingsOptions = {
 export type GetBriefingsResult = {
   updates: BriefingUpdate[];
   error: string | null;
+  totalCount?: number;
+  hasMore?: boolean;
 };
 
 export async function getBriefings(
@@ -39,12 +45,12 @@ export async function getBriefings(
 ): Promise<GetBriefingsResult> {
   try {
     const supabase = await createClient();
-    const limit = options?.limit ?? 30;
+    const limit = Math.min(120, Math.max(1, options?.limit ?? 24));
     const role = options?.role?.trim() ?? null;
 
     let query = supabase
       .from("updates")
-      .select(BRIEFING_SELECT_COLUMNS)
+      .select(BRIEFING_SELECT_COLUMNS, { count: "exact" })
       .order("published_at", { ascending: false })
       .limit(limit);
 
@@ -52,11 +58,16 @@ export async function getBriefings(
       query = query.contains("roles", [role]);
     }
 
-    const { data, error } = await query;
+    const { data, count, error } = await query;
 
     if (error) {
       console.error("Failed to fetch briefings from Supabase:", error.message);
-      return { updates: [], error: "Unable to load briefings right now." };
+      return {
+        updates: [],
+        totalCount: 0,
+        hasMore: false,
+        error: "Unable to load briefings right now.",
+      };
     }
 
     const updates: BriefingUpdate[] = [];
@@ -67,13 +78,25 @@ export async function getBriefings(
       }
     }
 
+    const totalCount =
+      typeof count === "number" && count >= updates.length
+        ? count
+        : updates.length;
+
     return {
       updates,
+      totalCount,
+      hasMore: totalCount > updates.length && limit < 120,
       error: null,
     };
   } catch (err) {
     console.error("Unexpected error fetching briefings:", err);
-    return { updates: [], error: "Unable to load briefings right now." };
+    return {
+      updates: [],
+      totalCount: 0,
+      hasMore: false,
+      error: "Unable to load briefings right now.",
+    };
   }
 }
 

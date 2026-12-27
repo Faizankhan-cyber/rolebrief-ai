@@ -472,3 +472,16 @@ export function sortBriefings(
 
   return copy;
 }
+
+export const DEFAULT_FEED_LIMIT = 24;
+export const FEED_LIMIT_STEP = 24;
+export const MAX_FEED_LIMIT = 120;
+
+export function parseFeedLimit(value: string | null | undefined): number {
+  if (!value) return DEFAULT_FEED_LIMIT;
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return DEFAULT_FEED_LIMIT;
+  }
+  return Math.min(MAX_FEED_LIMIT, Math.max(DEFAULT_FEED_LIMIT, parsed));
+}
