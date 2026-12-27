@@ -26,7 +26,24 @@ from pipeline.models import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash"
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 45.0
+DEFAULT_MAX_RETRIES = 2
+DEFAULT_RETRY_BASE_SECONDS = 2.0
 _SUPPORTED_ROLE_SET = frozenset(SUPPORTED_ROLES)
+
+_RETRYABLE_ERROR_MARKERS = (
+    "503",
+    "429",
+    "unavailable",
+    "resource_exhausted",
+    "overloaded",
+    "rate limit",
+    "timeout",
+    "timed out",
+    "deadline",
+    "connection reset",
+)
 
 SYSTEM_INSTRUCTION = (
     "You are the strict launch gatekeeper and technical analyst for RoleBrief v2 "
@@ -161,23 +178,101 @@ def _clean_optional_text(value: str | None) -> str | None:
     return cleaned if cleaned else None
 
 
+def is_retryable_error(exc: Exception) -> bool:
+    """Return True for transient Gemini availability/rate-limit/timeout errors."""
+    if isinstance(exc, TimeoutError):
+        return True
+    message = str(exc).lower()
+    return any(marker in message for marker in _RETRYABLE_ERROR_MARKERS)
+
+
+def _generate_with_retries(
+    client: genai.Client,
+    *,
+    model: str,
+    fallback_model: str | None,
+    contents: str,
+    config: types.GenerateContentConfig,
+    max_retries: int,
+    retry_base_seconds: float,
+    article_title: str,
+):
+    last_exc: Exception | None = None
+    attempts = max(1, max_retries + 1)
+
+    for attempt in range(attempts):
+        try:
+            return client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            last_exc = exc
+            if not is_retryable_error(exc):
+                raise
+            if attempt < attempts - 1:
+                backoff = retry_base_seconds * (2**attempt)
+                logger.warning(
+                    "Retryable Gemini error for '%s' on %s (attempt %d/%d, waiting %.1fs): %s",
+                    article_title,
+                    model,
+                    attempt + 1,
+                    attempts,
+                    backoff,
+                    exc,
+                )
+                if backoff > 0:
+                    time.sleep(backoff)
+
+    cleaned_fallback = (fallback_model or "").strip()
+    if cleaned_fallback and cleaned_fallback != model and last_exc is not None:
+        logger.warning(
+            "Primary model %s exhausted retries for '%s'; trying fallback model %s",
+            model,
+            article_title,
+            cleaned_fallback,
+        )
+        return client.models.generate_content(
+            model=cleaned_fallback,
+            contents=contents,
+            config=config,
+        )
+
+    assert last_exc is not None
+    raise last_exc
+
+
 def summarize_article(
     article: RawArticle,
     client: genai.Client,
     *,
     model: str = DEFAULT_MODEL,
+    fallback_model: str | None = None,
+    timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    retry_base_seconds: float = DEFAULT_RETRY_BASE_SECONDS,
 ) -> CuratedBriefing | None:
     """Gatekeep, analyze, and role-tag one RawArticle using Gemini structured output."""
+    timeout_ms = max(1000, int(timeout_seconds * 1000))
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_INSTRUCTION,
+        response_mime_type="application/json",
+        response_schema=BriefingLLMOutput,
+        temperature=0.2,
+        http_options=types.HttpOptions(timeout=timeout_ms),
+    )
+
     try:
-        response = client.models.generate_content(
+        response = _generate_with_retries(
+            client,
             model=model,
+            fallback_model=fallback_model,
             contents=_build_article_prompt(article),
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                response_mime_type="application/json",
-                response_schema=BriefingLLMOutput,
-                temperature=0.2,
-            ),
+            config=config,
+            max_retries=max_retries,
+            retry_base_seconds=retry_base_seconds,
+            article_title=article.title,
         )
 
         if isinstance(response.parsed, BriefingLLMOutput):
@@ -267,19 +362,36 @@ def summarize_articles(
     *,
     api_key: str | None = None,
     model: str | None = None,
+    fallback_model: str | None = None,
     delay_seconds: float = 12.5,
+    timeout_seconds: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    retry_base_seconds: float = DEFAULT_RETRY_BASE_SECONDS,
 ) -> list[CuratedBriefing]:
-    """Summarize and role-tag a batch of articles with pacing between requests."""
+    """Summarize and role-tag a batch of articles with pacing, retries, and fallback."""
     resolved_key = api_key or os.environ.get("GEMINI_API_KEY")
     if not resolved_key:
         raise ValueError("GEMINI_API_KEY is required to summarize articles.")
 
     resolved_model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+    resolved_fallback = (
+        fallback_model
+        if fallback_model is not None
+        else os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL)
+    )
     client = genai.Client(api_key=resolved_key)
 
     briefings: list[CuratedBriefing] = []
     for index, article in enumerate(articles):
-        briefing = summarize_article(article, client, model=resolved_model)
+        briefing = summarize_article(
+            article,
+            client,
+            model=resolved_model,
+            fallback_model=resolved_fallback,
+            timeout_seconds=timeout_seconds,
+            max_retries=max_retries,
+            retry_base_seconds=retry_base_seconds,
+        )
         if briefing is not None:
             briefings.append(briefing)
 

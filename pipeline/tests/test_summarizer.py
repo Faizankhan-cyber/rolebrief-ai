@@ -135,7 +135,11 @@ def test_summarize_article_isolates_api_exception(caplog):
     client = make_mock_client(side_effect=RuntimeError("503 UNAVAILABLE"))
 
     with caplog.at_level(logging.WARNING, logger="pipeline.summarizer"):
-        result = summarize_article(make_article(title="Failing Article"), client)
+        result = summarize_article(
+            make_article(title="Failing Article"),
+            client,
+            retry_base_seconds=0,
+        )
 
     assert result is None
     assert "Failing Article" in caplog.text
@@ -279,4 +283,82 @@ def test_summarize_article_clears_incomplete_benchmark_pair():
     assert result is not None
     assert result.benchmark_prompt is None
     assert result.benchmark_output is None
+
+
+def test_summarize_article_retries_503_and_succeeds(monkeypatch):
+    sleeps: list[float] = []
+    monkeypatch.setattr(summarizer.time, "sleep", lambda s: sleeps.append(s))
+
+    valid_output = BriefingLLMOutput(
+        roles=["cloud-engineer"],
+        summary="Ships autoscaler CLI.",
+        why_it_matters="Cuts idle GPU spend.",
+    )
+    client = MagicMock()
+    client.models.generate_content.side_effect = [
+        RuntimeError("503 UNAVAILABLE"),
+        SimpleNamespace(parsed=valid_output, text=None),
+    ]
+
+    result = summarize_article(
+        make_article(),
+        client,
+        timeout_seconds=30.0,
+        max_retries=2,
+        retry_base_seconds=1.5,
+    )
+
+    assert result is not None
+    assert sleeps == [1.5]
+    assert client.models.generate_content.call_count == 2
+    sent_config = client.models.generate_content.call_args.kwargs["config"]
+    assert sent_config.http_options.timeout == 30000
+
+
+def test_summarize_article_uses_fallback_model_after_retries_exhausted(monkeypatch):
+    monkeypatch.setattr(summarizer.time, "sleep", lambda _: None)
+
+    valid_output = BriefingLLMOutput(
+        roles=["software-developer"],
+        summary="Open-source diff reviewer.",
+        why_it_matters="Catches regressions faster.",
+    )
+    called_models: list[str] = []
+
+    def fake_generate(*, model, contents, config):
+        called_models.append(model)
+        if model == "gemini-3.8-flash":
+            raise RuntimeError("503 UNAVAILABLE")
+        return SimpleNamespace(parsed=valid_output, text=None)
+
+    client = MagicMock()
+    client.models.generate_content.side_effect = fake_generate
+
+    result = summarize_article(
+        make_article(),
+        client,
+        model="gemini-3.8-flash",
+        fallback_model="gemini-2.5-flash",
+        max_retries=1,
+        retry_base_seconds=0.1,
+    )
+
+    assert result is not None
+    assert called_models == ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-2.5-flash"]
+
+
+def test_summarize_article_does_not_retry_non_retryable_error():
+    client = make_mock_client(side_effect=ValueError("400 INVALID_ARGUMENT"))
+
+    result = summarize_article(
+        make_article(),
+        client,
+        fallback_model="gemini-2.5-flash",
+        max_retries=2,
+        retry_base_seconds=0,
+    )
+
+    assert result is None
+    assert client.models.generate_content.call_count == 1
+
 
