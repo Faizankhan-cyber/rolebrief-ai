@@ -63,13 +63,21 @@ export function BriefingCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {update.source_name && (
-              <span className="inline-flex max-w-full items-center truncate rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+              <Link
+                href={`/dashboard?source=${encodeURIComponent(update.source_name)}`}
+                title={`Filter by ${update.source_name}`}
+                className="inline-flex max-w-full items-center truncate rounded-full border border-zinc-800 bg-zinc-950/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
                 {update.source_name}
-              </span>
+              </Link>
             )}
-            <span className="inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200">
+            <Link
+              href={`/dashboard?stream=${encodeURIComponent(update.stream)}`}
+              title={`Filter by ${TOOL_STREAM_LABELS[update.stream]}`}
+              className="inline-flex items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
               {TOOL_STREAM_LABELS[update.stream]}
-            </span>
+            </Link>
           </div>
           {formattedDate && (
             <time
@@ -110,6 +118,7 @@ export function BriefingCard({
           supportsByok={update.supports_byok}
           supportsLocal={update.supports_local}
           healthStatus={update.health_status}
+          interactive
         />
 
         {/* Role badges */}
@@ -120,12 +129,14 @@ export function BriefingCard({
               const accent = getRoleAccent(roleSlug);
 
               return (
-                <span
+                <Link
                   key={roleSlug}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                  href={`/dashboard?role=${encodeURIComponent(roleSlug)}`}
+                  title={`Filter by ${resolveRoleLabel(roleSlug)}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     isActive
                       ? `${accent.badge} ring-1 ring-inset ring-white/10`
-                      : "border-zinc-800 bg-zinc-950/60 text-zinc-300"
+                      : "border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700"
                   }`}
                 >
                   <span
@@ -133,7 +144,7 @@ export function BriefingCard({
                     className={`h-1.5 w-1.5 rounded-full ${accent.dot}`}
                   />
                   {resolveRoleLabel(roleSlug)}
-                </span>
+                </Link>
               );
             })}
           </div>
