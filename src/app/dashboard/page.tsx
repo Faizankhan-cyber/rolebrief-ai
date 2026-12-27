@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { ActiveFilterChips } from "@/components/ActiveFilterChips";
 import { BriefingCard } from "@/components/BriefingCard";
 import { DefaultRoleSwitcher } from "@/components/DefaultRoleSwitcher";
 import { ExportStackButton } from "@/components/ExportStackButton";
@@ -412,6 +413,8 @@ async function DashboardContent({
             initialActiveOnly={activeActiveOnly}
           />
         )}
+
+        {!error && hasActiveFilters && <ActiveFilterChips />}
       </div>
 
       {/* Error State */}
