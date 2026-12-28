@@ -6,6 +6,7 @@ import {
   getFeedStats,
   getLastUpdatedAt,
   getStreamCounts,
+  groupUpdatesByLaunchDate,
   normalizeBriefingUpdate,
   sortBriefings,
   type BriefingUpdate,
@@ -234,5 +235,38 @@ describe("parseFeedLimit", () => {
     assert.equal(parseFeedLimit("5"), DEFAULT_FEED_LIMIT);
     assert.equal(parseFeedLimit("48"), 48);
     assert.equal(parseFeedLimit("999"), MAX_FEED_LIMIT);
+  });
+});
+
+describe("groupUpdatesByLaunchDate", () => {
+  it("groups tools into Launched Today, This Week, and Earlier and omits empty sections", () => {
+    const fixedNow = new Date("2026-12-28T12:00:00Z");
+    const items: BriefingUpdate[] = [
+      makeTool({ id: "today-recent", published_at: "2026-12-28T06:00:00Z" }),
+      makeTool({ id: "today-20h", published_at: "2026-12-27T16:00:00Z" }),
+      makeTool({ id: "this-week", published_at: "2026-12-24T12:00:00Z" }),
+      makeTool({ id: "earlier", published_at: "2026-12-10T12:00:00Z" }),
+      makeTool({ id: "invalid-date", published_at: "not-a-date" }),
+    ];
+
+    const groups = groupUpdatesByLaunchDate(items, fixedNow);
+    assert.deepEqual(
+      groups.map((g) => ({
+        label: g.label,
+        ids: g.updates.map((u) => u.id),
+      })),
+      [
+        { label: "Launched Today", ids: ["today-recent", "today-20h"] },
+        { label: "This Week", ids: ["this-week"] },
+        { label: "Earlier", ids: ["earlier", "invalid-date"] },
+      ]
+    );
+
+    const onlyWeek = groupUpdatesByLaunchDate([items[2]], fixedNow);
+    assert.deepEqual(
+      onlyWeek.map((g) => g.label),
+      ["This Week"]
+    );
+    assert.deepEqual(groupUpdatesByLaunchDate([], fixedNow), []);
   });
 });

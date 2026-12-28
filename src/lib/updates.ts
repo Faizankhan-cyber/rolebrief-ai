@@ -20,12 +20,15 @@ export {
   getLastUpdatedAt,
   getPrimaryToolUrl,
   getStreamCounts,
+  groupUpdatesByLaunchDate,
   normalizeBriefingUpdate,
   parseFeedLimit,
   sortBriefings,
   type BriefingUpdate,
   type FeedStats,
   type FilterBriefingsOptions,
+  type LaunchDateGroup,
+  type LaunchDateSectionLabel,
 } from "./briefings-utils";
 
 export type GetBriefingsOptions = {

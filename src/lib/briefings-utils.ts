@@ -485,3 +485,72 @@ export function parseFeedLimit(value: string | null | undefined): number {
   }
   return Math.min(MAX_FEED_LIMIT, Math.max(DEFAULT_FEED_LIMIT, parsed));
 }
+
+export type LaunchDateSectionLabel =
+  | "Launched Today"
+  | "This Week"
+  | "Earlier";
+
+export type LaunchDateGroup = {
+  label: LaunchDateSectionLabel;
+  updates: BriefingUpdate[];
+};
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MS_PER_WEEK = 7 * MS_PER_DAY;
+
+function utcDateKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${date.getUTCMonth()}-${date.getUTCDate()}`;
+}
+
+export function groupUpdatesByLaunchDate(
+  updates: BriefingUpdate[],
+  now: Date = new Date()
+): LaunchDateGroup[] {
+  if (updates.length === 0) {
+    return [];
+  }
+
+  const nowEpoch = now.getTime();
+  const todayUtcKey = utcDateKey(now);
+
+  const todayBucket: BriefingUpdate[] = [];
+  const weekBucket: BriefingUpdate[] = [];
+  const earlierBucket: BriefingUpdate[] = [];
+
+  for (const update of updates) {
+    const rawTimestamp = update.published_at || update.created_at || "";
+    const parsedEpoch = Date.parse(rawTimestamp);
+
+    if (Number.isNaN(parsedEpoch)) {
+      earlierBucket.push(update);
+      continue;
+    }
+
+    const ageMs = nowEpoch - parsedEpoch;
+    const isSameUtcDay = utcDateKey(new Date(parsedEpoch)) === todayUtcKey;
+
+    if (isSameUtcDay || (ageMs >= 0 && ageMs <= MS_PER_DAY)) {
+      todayBucket.push(update);
+    } else if (ageMs > MS_PER_DAY && ageMs <= MS_PER_WEEK) {
+      weekBucket.push(update);
+    } else if (ageMs < 0) {
+      todayBucket.push(update);
+    } else {
+      earlierBucket.push(update);
+    }
+  }
+
+  const groups: LaunchDateGroup[] = [];
+  if (todayBucket.length > 0) {
+    groups.push({ label: "Launched Today", updates: todayBucket });
+  }
+  if (weekBucket.length > 0) {
+    groups.push({ label: "This Week", updates: weekBucket });
+  }
+  if (earlierBucket.length > 0) {
+    groups.push({ label: "Earlier", updates: earlierBucket });
+  }
+
+  return groups;
+}
