@@ -4,6 +4,7 @@
     "url": "https://www.producthunt.com/feed",
     "category": "launch-directory",
     "source_type": "rss",
+    "stream_hint": "study_productivity",
     "enabled": true
   },
   {
@@ -11,6 +12,17 @@
     "url": "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=30",
     "category": "launch-directory",
     "source_type": "hn_show",
+    "stream_hint": "dev_tools",
+    "min_points": 5,
+    "enabled": true
+  },
+  {
+    "name": "GitHub AI Repos",
+    "url": "https://api.github.com/search/repositories?q=(ai+OR+llm+OR+agent+OR+mcp)+stars:%3E%3D25&sort=updated&order=desc&per_page=25",
+    "category": "open-source",
+    "source_type": "github_search",
+    "stream_hint": "ai_agents",
+    "min_points": 25,
     "enabled": true
   },
   {
@@ -18,6 +30,7 @@
     "url": "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml",
     "category": "open-source",
     "source_type": "rss",
+    "stream_hint": "dev_tools",
     "enabled": true
   },
   {
@@ -25,6 +38,7 @@
     "url": "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day",
     "category": "open-source",
     "source_type": "rss",
+    "stream_hint": "dev_tools",
     "enabled": true
   },
   {
@@ -32,6 +46,23 @@
     "url": "https://www.reddit.com/r/SideProject/top/.rss?t=day",
     "category": "launch-directory",
     "source_type": "rss",
+    "stream_hint": "study_productivity",
+    "enabled": true
+  },
+  {
+    "name": "r/webdev",
+    "url": "https://www.reddit.com/r/webdev/top/.rss?t=day",
+    "category": "dev-tools",
+    "source_type": "rss",
+    "stream_hint": "dev_tools",
+    "enabled": true
+  },
+  {
+    "name": "r/ArtificialInteligence",
+    "url": "https://www.reddit.com/r/ArtificialInteligence/top/.rss?t=day",
+    "category": "ai-releases",
+    "source_type": "rss",
+    "stream_hint": "ai_agents",
     "enabled": true
   },
   {
@@ -39,6 +70,7 @@
     "url": "https://huggingface.co/blog/feed.xml",
     "category": "open-source",
     "source_type": "rss",
+    "stream_hint": "dev_tools",
     "enabled": true
   },
   {
@@ -46,6 +78,7 @@
     "url": "https://github.blog/changelog/feed/",
     "category": "dev-tools",
     "source_type": "rss",
+    "stream_hint": "dev_tools",
     "enabled": true
   },
   {
@@ -53,6 +86,7 @@
     "url": "https://openai.com/news/rss.xml",
     "category": "ai-releases",
     "source_type": "rss",
+    "stream_hint": "ai_agents",
     "enabled": true
   },
   {
@@ -60,6 +94,7 @@
     "url": "https://blog.google/technology/ai/rss/",
     "category": "ai-releases",
     "source_type": "rss",
+    "stream_hint": "ai_agents",
     "enabled": true
   }
 ]

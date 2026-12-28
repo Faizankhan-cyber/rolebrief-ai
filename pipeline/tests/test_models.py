@@ -130,11 +130,74 @@ def test_default_sources_json_loads_valid_v2_launch_sources():
     sources_file = Path(__file__).resolve().parent.parent / "sources.json"
     sources = load_sources(sources_file)
 
-    assert len(sources) >= 6
+    assert len(sources) >= 10
     names = {source.name for source in sources}
     assert "Product Hunt" in names
     assert "Show HN" in names
+    assert "GitHub AI Repos" in names
     assert "GitHub Trending" in names
+    assert "r/webdev" in names
+    assert "r/ArtificialInteligence" in names
     assert any(source.source_type == "hn_show" for source in sources)
+    assert any(source.source_type == "github_search" for source in sources)
     assert all(source.enabled for source in sources)
+
+
+def test_load_sources_validates_stream_hint_and_min_points(tmp_path: Path):
+    cfg = tmp_path / "sources.json"
+    cfg.write_text(
+        json.dumps(
+            [
+                {
+                    "name": "GitHub AI Repos",
+                    "url": "https://api.github.com/search/repositories?q=ai",
+                    "category": "open-source",
+                    "source_type": "github_search",
+                    "stream_hint": "AI_Agents",
+                    "min_points": 25,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    sources = load_sources(cfg)
+    assert len(sources) == 1
+    assert sources[0].source_type == "github_search"
+    assert sources[0].stream_hint == "ai_agents"
+    assert sources[0].min_points == 25
+
+    bad_stream = tmp_path / "bad_stream.json"
+    bad_stream.write_text(
+        json.dumps(
+            [
+                {
+                    "name": "Bad Stream",
+                    "url": "https://example.com/feed",
+                    "category": "open-source",
+                    "stream_hint": "invalid_stream",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="stream_hint"):
+        load_sources(bad_stream)
+
+    bad_points = tmp_path / "bad_points.json"
+    bad_points.write_text(
+        json.dumps(
+            [
+                {
+                    "name": "Bad Points",
+                    "url": "https://example.com/feed",
+                    "category": "open-source",
+                    "min_points": -5,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="min_points"):
+        load_sources(bad_points)
 

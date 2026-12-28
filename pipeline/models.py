@@ -61,6 +61,7 @@ HEALTH_STATUSES: tuple[str, ...] = (
 SOURCE_TYPES: tuple[str, ...] = (
     "rss",
     "hn_show",
+    "github_search",
 )
 
 _PRICING_TIER_SET = frozenset(PRICING_TIERS)
@@ -132,6 +133,8 @@ class FeedSource:
     category: str
     enabled: bool = True
     source_type: str = "rss"
+    stream_hint: str | None = None
+    min_points: int = 0
 
 
 @dataclass(frozen=True)
@@ -146,6 +149,8 @@ class RawArticle:
     category: str
     tool_url: str | None = None
     repo_url: str | None = None
+    stream_hint: str | None = None
+    points_or_stars: int | None = None
 
 
 @dataclass(frozen=True)
@@ -196,6 +201,8 @@ def load_sources(path: str | Path) -> list[FeedSource]:
         category = item.get("category")
         enabled = item.get("enabled", True)
         source_type = item.get("source_type", "rss")
+        stream_hint = item.get("stream_hint")
+        min_points = item.get("min_points", 0)
 
         if not isinstance(name, str) or not name.strip():
             raise ValueError(f"Feed source at index {index} has invalid 'name'")
@@ -210,6 +217,19 @@ def load_sources(path: str | Path) -> list[FeedSource]:
                 f"Feed source '{name}' has invalid 'source_type': {source_type!r}"
             )
 
+        normalized_stream_hint: str | None = None
+        if stream_hint is not None:
+            if not isinstance(stream_hint, str) or stream_hint.strip().lower() not in _TOOL_STREAM_SET:
+                raise ValueError(
+                    f"Feed source '{name}' has invalid 'stream_hint': {stream_hint!r}"
+                )
+            normalized_stream_hint = stream_hint.strip().lower()
+
+        if isinstance(min_points, bool) or not isinstance(min_points, int) or min_points < 0:
+            raise ValueError(
+                f"Feed source '{name}' has invalid 'min_points': {min_points!r}"
+            )
+
         sources.append(
             FeedSource(
                 name=name.strip(),
@@ -217,6 +237,8 @@ def load_sources(path: str | Path) -> list[FeedSource]:
                 category=category.strip(),
                 enabled=enabled,
                 source_type=source_type.strip().lower(),
+                stream_hint=normalized_stream_hint,
+                min_points=min_points,
             )
         )
 
