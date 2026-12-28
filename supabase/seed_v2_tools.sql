@@ -49,8 +49,8 @@ values
     'active',
     now() - interval '1 hour',
     'https://github.com/example-ai-tools/patchpilot-cli',
-    'Given a failing Vitest snapshot diff in src/lib/parser.test.ts, generate the minimal patch without touching unrelated exports.',
-    'Patched 1 file (src/lib/parser.ts, +3/-2 lines). Re-ran Vitest in container: 42/42 passing in 1.8s.',
+    'Standardized Dev Eval: Given a failing TypeScript CI run with a JSON parser regression in src/lib/parser.ts, diagnose the root cause and output a minimal verified fix.',
+    'Patched 1 file (src/lib/parser.ts, +3/-2 lines) in an isolated container; re-ran 42 Vitest checks with 100% pass in 1.8s.',
     now() - interval '2 hours'
   ),
   (
@@ -149,8 +149,8 @@ values
     'active',
     now() - interval '4 hours',
     'https://github.com/example-ai-tools/evalbench-lite',
-    'Compare JSON schema adherence and p95 latency between gemini-2.5-flash and llama-3.3-8b across 50 extraction cases.',
-    'gemini-2.5-flash: 98.0% valid JSON, 410ms p95 | llama-3.3-8b (local): 92.0% valid JSON, 280ms p95.',
+    'Standardized Dev Eval: Given a failing TypeScript CI run with a JSON parser regression in src/lib/parser.ts, diagnose the root cause and output a minimal verified fix.',
+    'Ran golden regression suite (50 cases): pinpointed null-coalescing drift in commit 9a4f1c; gemini-2.5-flash fix scored 98% valid JSON (410ms p95) vs. local llama-3.3-8b at 92% (280ms p95).',
     now() - interval '12 hours'
   ),
   (
