@@ -424,6 +424,7 @@ async function DashboardContent({
             launchTypes={availableLaunchTypes}
             initialQuery={activeQuery}
             initialSource={activeSource}
+            initialStream={activeStream}
             initialPricing={activePricing}
             initialCategory={activeCategory}
             initialLaunchType={activeLaunchType}

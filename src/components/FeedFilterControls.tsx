@@ -16,10 +16,13 @@ import {
   LAUNCH_TYPE_LABELS,
   PRICING_TIER_LABELS,
   TOOL_CATEGORY_LABELS,
+  TOOL_STREAMS,
+  TOOL_STREAM_LABELS,
   type FeedSortOption,
   type LaunchType,
   type PricingTier,
   type ToolCategory,
+  type ToolStream,
 } from "@/lib/tool-meta";
 
 export type FeedFilterControlsProps = {
@@ -29,6 +32,7 @@ export type FeedFilterControlsProps = {
   launchTypes?: LaunchType[];
   initialQuery: string;
   initialSource: string;
+  initialStream?: ToolStream | "all";
   initialPricing: PricingTier | "all";
   initialCategory: ToolCategory | "all";
   initialLaunchType?: LaunchType | "all";
@@ -43,6 +47,7 @@ export type FeedFilterControlsProps = {
 type FilterPatch = {
   query?: string;
   source?: string;
+  stream?: ToolStream | "all";
   pricing?: PricingTier | "all";
   category?: ToolCategory | "all";
   launchType?: LaunchType | "all";
@@ -61,6 +66,7 @@ export function FeedFilterControls({
   launchTypes = [],
   initialQuery,
   initialSource,
+  initialStream = "all",
   initialPricing,
   initialCategory,
   initialLaunchType = "all",
@@ -116,6 +122,7 @@ export function FeedFilterControls({
   const activeFilterCount = [
     Boolean(initialQuery),
     Boolean(initialSource),
+    initialStream !== "all",
     initialPricing !== "all",
     initialCategory !== "all",
     initialLaunchType !== "all",
@@ -132,6 +139,7 @@ export function FeedFilterControls({
 
     const nextQuery = (patch.query ?? query).trim();
     const nextSource = (patch.source ?? initialSource).trim();
+    const nextStream = patch.stream ?? initialStream;
     const nextPricing = patch.pricing ?? initialPricing;
     const nextCategory = patch.category ?? initialCategory;
     const nextLaunchType = patch.launchType ?? initialLaunchType;
@@ -152,6 +160,12 @@ export function FeedFilterControls({
       params.set("source", nextSource);
     } else {
       params.delete("source");
+    }
+
+    if (nextStream !== "all") {
+      params.set("stream", nextStream);
+    } else {
+      params.delete("stream");
     }
 
     if (nextPricing !== "all") {
@@ -248,6 +262,7 @@ export function FeedFilterControls({
     updateUrlParams({
       query: "",
       source: "",
+      stream: "all",
       pricing: "all",
       category: "all",
       launchType: "all",
@@ -351,7 +366,37 @@ export function FeedFilterControls({
       </div>
 
       {/* Dropdown Filters */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="min-w-0">
+          <label htmlFor="briefings-stream-filter" className="sr-only">
+            Filter by stream
+          </label>
+          <select
+            id="briefings-stream-filter"
+            value={initialStream}
+            onChange={(event) =>
+              updateUrlParams({
+                stream: event.target.value as ToolStream | "all",
+              })
+            }
+            disabled={isPending}
+            className={`${selectClasses} sm:w-full`}
+          >
+            <option value="all" className="bg-zinc-950 text-zinc-100">
+              All Streams
+            </option>
+            {TOOL_STREAMS.map((stream) => (
+              <option
+                key={stream}
+                value={stream}
+                className="bg-zinc-950 text-zinc-100"
+              >
+                {TOOL_STREAM_LABELS[stream]}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="min-w-0">
           <label htmlFor="briefings-pricing-filter" className="sr-only">
             Filter by pricing
@@ -597,7 +642,7 @@ export function FeedFilterControls({
             disabled={isPending}
             className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <span>Clear filters</span>
+            <span>Reset filters</span>
             <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-zinc-800 px-1 text-[10px] font-semibold text-zinc-200 tabular-nums">
               {activeFilterCount}
             </span>
