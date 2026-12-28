@@ -91,22 +91,77 @@ def filter_relevant_candidates(articles: list[RawArticle]) -> list[RawArticle]:
     return [article for article in articles if is_relevant_candidate(article)]
 
 
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+_SHOW_HN_TITLE_RE = re.compile(r"^show\s+hn\s*:\s*", re.IGNORECASE)
+
+
+def normalize_title_key(title: str) -> str:
+    """Normalize a launch title for cross-source deduplication."""
+    cleaned = _SHOW_HN_TITLE_RE.sub("", title.strip()).lower()
+    return _NON_ALNUM_RE.sub(" ", cleaned).strip()
+
+
+def _signal_rank(article: RawArticle) -> tuple[int, datetime]:
+    """Return comparable signal score favoring higher points/stars, then recency."""
+    points = article.points_or_stars if article.points_or_stars is not None else -1
+    return (points, _as_utc(article.published_at))
+
+
 def deduplicate_articles(
     articles: list[RawArticle],
     existing_urls: set[str] | None = None,
 ) -> list[RawArticle]:
-    """Drop duplicates (within the batch and vs. existing URLs) and canonicalize URLs."""
-    seen: set[str] = {canonicalize_url(url) for url in (existing_urls or set())}
-    unique: list[RawArticle] = []
+    """Drop duplicates across canonical URLs and normalized titles, keeping the highest-signal item."""
+    existing_canonical: set[str] = {
+        canonicalize_url(url) for url in (existing_urls or set())
+    }
+    kept: list[RawArticle] = []
+    key_to_index: dict[str, int] = {}
 
     for article in articles:
-        canonical = canonicalize_url(article.source_url)
-        if canonical in seen:
-            continue
-        seen.add(canonical)
-        unique.append(replace(article, source_url=canonical))
+        canonical_source = canonicalize_url(article.source_url)
+        canonical_tool = (
+            canonicalize_url(article.tool_url) if article.tool_url else None
+        )
 
-    return unique
+        if canonical_source in existing_canonical or (
+            canonical_tool is not None and canonical_tool in existing_canonical
+        ):
+            continue
+
+        normalized_article = replace(
+            article,
+            source_url=canonical_source,
+            tool_url=canonical_tool,
+        )
+
+        keys: list[str] = [f"url:{canonical_source}"]
+        if canonical_tool and canonical_tool != canonical_source:
+            keys.append(f"url:{canonical_tool}")
+
+        title_key = normalize_title_key(article.title)
+        if len(title_key) >= 4:
+            keys.append(f"title:{title_key}")
+
+        matched_index: int | None = None
+        for key in keys:
+            if key in key_to_index:
+                matched_index = key_to_index[key]
+                break
+
+        if matched_index is None:
+            new_index = len(kept)
+            kept.append(normalized_article)
+            for key in keys:
+                key_to_index[key] = new_index
+        else:
+            incumbent = kept[matched_index]
+            if _signal_rank(normalized_article) > _signal_rank(incumbent):
+                kept[matched_index] = normalized_article
+            for key in keys:
+                key_to_index.setdefault(key, matched_index)
+
+    return kept
 
 
 def cap_per_source(

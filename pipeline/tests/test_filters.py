@@ -10,6 +10,7 @@ from pipeline.filters import (
     filter_recent,
     filter_relevant_candidates,
     is_relevant_candidate,
+    normalize_title_key,
 )
 from pipeline.models import RawArticle
 
@@ -314,4 +315,35 @@ def test_apply_filters_drops_irrelevant_items_when_relevance_filter_enabled():
     )
     assert [a.title for a in result] == ["Show HN: MCPGuard CLI"]
     assert len(filter_relevant_candidates([kept, dropped])) == 1
+
+
+def test_deduplicate_articles_merges_cross_source_titles_keeping_highest_signal():
+    assert normalize_title_key("Show HN: PatchPilot-CLI!") == "patchpilot cli"
+
+    ph_item = RawArticle(
+        title="PatchPilot CLI",
+        source_name="Product Hunt",
+        source_url="https://www.producthunt.com/posts/patchpilot-cli",
+        tool_url="https://patchpilot.dev/?utm_source=ph",
+        published_at=FIXED_NOW,
+        raw_summary="Terminal AI agent",
+        category="launch-directory",
+        points_or_stars=15,
+    )
+    hn_item = RawArticle(
+        title="Show HN: PatchPilot-CLI",
+        source_name="Show HN",
+        source_url="https://news.ycombinator.com/item?id=9999",
+        tool_url="https://patchpilot.dev",
+        published_at=FIXED_NOW - timedelta(hours=1),
+        raw_summary="Terminal AI agent (210 points)",
+        category="launch-directory",
+        points_or_stars=210,
+    )
+
+    result = deduplicate_articles([ph_item, hn_item])
+    assert len(result) == 1
+    assert result[0].source_name == "Show HN"
+    assert result[0].points_or_stars == 210
+    assert result[0].tool_url == "https://patchpilot.dev"
 

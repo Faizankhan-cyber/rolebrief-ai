@@ -108,9 +108,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--dry-run",
+        "--dry-run-fetch",
+        dest="dry_run",
         action="store_true",
         default=False,
-        help="Print filtered launch candidates without calling external AI/DB services.",
+        help="Run fetchers and deduplication, printing candidates without calling Gemini or Supabase.",
     )
     parser.add_argument(
         "--json",
@@ -146,13 +148,15 @@ def _truncate(text: str, limit: int) -> str:
     return text[: limit - 1].rstrip() + "…"
 
 
-def article_to_dict(article: RawArticle) -> dict[str, str | None]:
+def article_to_dict(article: RawArticle) -> dict[str, object]:
     return {
         "title": article.title,
         "source_name": article.source_name,
         "source_url": article.source_url,
         "tool_url": article.tool_url,
         "repo_url": article.repo_url,
+        "stream_hint": article.stream_hint,
+        "points_or_stars": article.points_or_stars,
         "published_at": article.published_at.astimezone(timezone.utc).isoformat(),
         "raw_summary": article.raw_summary,
         "category": article.category,

@@ -15,6 +15,13 @@ def test_build_parser_parses_check_health_flag():
     assert args.json is True
 
 
+def test_build_parser_supports_dry_run_fetch_alias():
+    parser = pipeline_main.build_parser()
+    args = parser.parse_args(["--dry-run-fetch", "--limit", "5"])
+    assert args.dry_run is True
+    assert args.limit == 5
+
+
 def test_format_briefings_text_includes_v2_metadata():
     briefing = CuratedBriefing(
         title="EvalBench Lite",
