@@ -16,24 +16,24 @@ const STREAM_DESCRIPTIONS: Record<ToolStream, string> = {
 
 const TRUST_PILLARS = [
   {
-    title: "Anti-Wrapper Transparency",
+    title: "Anti-Wrapper & Architecture Transparency",
     description:
-      "Every launch is tagged as Native Model, Open Source, or API Wrapper—with one-click toggles to hide thin wrappers or filter for BYOK and Local support.",
+      "Every launch is tagged as Native Model, Open Source, or API Wrapper—with one-click toggles to hide thin wrappers or filter for BYOK and Local / Offline support.",
   },
   {
-    title: "Honest Pricing Tiers",
+    title: "Honest Pricing & Dead Tool Monitor",
     description:
-      "Instantly separate genuinely Free, Free API Tier, Open Source, Freemium, and Paid tools before you spend time creating another account.",
+      "Separate genuinely Free, Free API Tier, Open Source, Freemium, and Paid tools at a glance, backed by automated URL reachability and 90-day staleness checks.",
   },
   {
-    title: "Verified Benchmark Previews",
+    title: "Side-by-Side Output Previews",
     description:
-      "Inspect standardized test prompts and verified outputs directly inside tool cards so you evaluate real capability instead of launch hype.",
+      "Inspect standardized benchmark prompts and verified outputs directly inside tool cards—and compare up to three launches side by side before adopting them.",
   },
   {
     title: "Community Upvotes & Saved Stack",
     description:
-      "Upvote standout launches with optimistic counters, bookmark tools to your personal stack, and keep everything scoped via Supabase RLS.",
+      "Upvote standout daily launches with optimistic counters, bookmark tools to your personal stack, export to Markdown or JSON, and keep data scoped via Supabase RLS.",
   },
 ];
 
@@ -45,7 +45,7 @@ function HeroActionsContent({ isAuthenticated }: { isAuthenticated: boolean }) {
           href="/dashboard"
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
         >
-          Open Tool Radar
+          Open Dashboard
         </Link>
         <Link
           href="/dashboard?view=saved"
@@ -101,9 +101,10 @@ export default function Home() {
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
-            Skip generic AI blog noise. Discover newly shipped tools,
-            open-source drops, and major releases vetted with honest pricing,
-            BYOK/Local badges, and verified benchmark previews.
+            Skip generic AI hype. Discover newly shipped tools, open-source
+            drops, and major releases vetted with Wrapper vs. Native tags,
+            Free API / BYOK / Local filters, side-by-side output previews, and
+            live link monitoring.
           </p>
 
           <Suspense fallback={<HeroActionsContent isAuthenticated={false} />}>
