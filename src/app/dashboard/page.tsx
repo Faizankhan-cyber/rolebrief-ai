@@ -38,6 +38,7 @@ import {
   getFeedStats,
   getLastUpdatedAt,
   getStreamCounts,
+  groupUpdatesByLaunchDate,
   parseFeedLimit,
   sortBriefings,
 } from "@/lib/updates";
@@ -230,13 +231,34 @@ async function DashboardContent({
   );
 
   const lastUpdated = formatLastUpdated(getLastUpdatedAt(updates));
+  const shouldGroupByDate = activeView === "feed" && activeSort === "newest";
+  const dateGroups = shouldGroupByDate
+    ? groupUpdatesByLaunchDate(sortedUpdates)
+    : [];
 
-  const feedTabHref = validRawRole
-    ? `/dashboard?role=${encodeURIComponent(validRawRole)}`
-    : "/dashboard";
-  const savedTabHref = validRawRole
-    ? `/dashboard?view=saved&role=${encodeURIComponent(validRawRole)}`
-    : "/dashboard?view=saved";
+  const sharedTabParams = new URLSearchParams();
+  if (validRawRole) sharedTabParams.set("role", validRawRole);
+  if (activeQuery) sharedTabParams.set("q", activeQuery);
+  if (activeSource) sharedTabParams.set("source", activeSource);
+  if (activeStream !== "all") sharedTabParams.set("stream", activeStream);
+  if (activePricing !== "all") sharedTabParams.set("pricing", activePricing);
+  if (activeCategory !== "all") sharedTabParams.set("category", activeCategory);
+  if (activeLaunchType !== "all") sharedTabParams.set("launch", activeLaunchType);
+  if (activeSort !== "newest") sharedTabParams.set("sort", activeSort);
+  if (activeArchitecture !== "all")
+    sharedTabParams.set("architecture", activeArchitecture);
+  if (activeByok) sharedTabParams.set("byok", "1");
+  if (activeLocal) sharedTabParams.set("local", "1");
+  if (activeHideWrappers) sharedTabParams.set("hideWrappers", "1");
+  if (activeHasBenchmark) sharedTabParams.set("benchmark", "1");
+  if (activeActiveOnly) sharedTabParams.set("activeOnly", "1");
+
+  const feedTabQuery = sharedTabParams.toString();
+  const feedTabHref = feedTabQuery ? `/dashboard?${feedTabQuery}` : "/dashboard";
+
+  const savedTabParams = new URLSearchParams(sharedTabParams);
+  savedTabParams.set("view", "saved");
+  const savedTabHref = `/dashboard?${savedTabParams.toString()}`;
 
   const clearFiltersParams = new URLSearchParams();
   if (activeView === "saved") {
@@ -491,18 +513,19 @@ async function DashboardContent({
       {!error && updates.length > 0 && sortedUpdates.length === 0 && (
         <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6 backdrop-blur-sm sm:p-8">
           <h2 className="text-base font-semibold text-white">
-            No matching tool launches
+            No AI tools match your current filters
           </h2>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-zinc-400">
-            No AI tools match your current search or trust filters. Try
-            adjusting your query or clearing the active filters.
+            No AI tool launches match your active stream, pricing, search, or
+            trust filters. Try loosening a filter or resetting back to the full
+            feed.
           </p>
           <div className="mt-5">
             <Link
               href={clearFiltersHref}
               className="inline-flex min-h-10 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
             >
-              Clear filters
+              Reset filters
             </Link>
           </div>
         </div>
@@ -517,18 +540,50 @@ async function DashboardContent({
                 ? "Saved AI tool stack"
                 : "Curated AI tool launches"}
             </h2>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {sortedUpdates.map((update) => (
-                <BriefingCard
-                  key={update.id}
-                  update={update}
-                  activeRole={activeRole === "all" ? null : activeRole}
-                  isBookmarked={bookmarkIds.has(update.id)}
-                  upvoteCount={upvoteSummary.counts[update.id] ?? 0}
-                  isUpvoted={upvoteSummary.userUpvotedIds.has(update.id)}
-                />
-              ))}
-            </div>
+            {shouldGroupByDate ? (
+              <div className="space-y-8">
+                {dateGroups.map((group) => (
+                  <div key={group.label} className="space-y-4">
+                    <div className="flex items-center justify-between gap-3 border-b border-zinc-800/70 pb-2.5">
+                      <h3 className="text-sm font-semibold tracking-tight text-zinc-100">
+                        {group.label}
+                      </h3>
+                      <span className="rounded-full border border-zinc-800 bg-zinc-900/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 tabular-nums">
+                        {group.updates.length}{" "}
+                        {group.updates.length === 1 ? "tool" : "tools"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {group.updates.map((update) => (
+                        <BriefingCard
+                          key={update.id}
+                          update={update}
+                          activeRole={activeRole === "all" ? null : activeRole}
+                          isBookmarked={bookmarkIds.has(update.id)}
+                          upvoteCount={upvoteSummary.counts[update.id] ?? 0}
+                          isUpvoted={upvoteSummary.userUpvotedIds.has(
+                            update.id
+                          )}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {sortedUpdates.map((update) => (
+                  <BriefingCard
+                    key={update.id}
+                    update={update}
+                    activeRole={activeRole === "all" ? null : activeRole}
+                    isBookmarked={bookmarkIds.has(update.id)}
+                    upvoteCount={upvoteSummary.counts[update.id] ?? 0}
+                    isUpvoted={upvoteSummary.userUpvotedIds.has(update.id)}
+                  />
+                ))}
+              </div>
+            )}
             {activeView === "feed" && (
               <LoadMoreControls
                 loadedCount={updates.length}
