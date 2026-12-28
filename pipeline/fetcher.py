@@ -1,5 +1,6 @@
 import calendar
 import logging
+import os
 import re
 from datetime import datetime, timezone
 from html import unescape
@@ -18,6 +19,7 @@ REQUEST_TIMEOUT = 15.0
 MAX_SUMMARY_LENGTH = 500
 
 _WHITESPACE_RE = re.compile(r"\s+")
+_SHOW_HN_PREFIX_RE = re.compile(r"^show\s+hn\s*:\s*", re.IGNORECASE)
 _GITHUB_REPO_RE = re.compile(
     r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"
 )
@@ -159,6 +161,7 @@ def normalize_entry(entry: Any, source: FeedSource) -> RawArticle | None:
         raw_summary=raw_summary,
         category=source.category,
         repo_url=repo_url,
+        stream_hint=source.stream_hint,
     )
 
 
@@ -183,9 +186,15 @@ def _parse_hn_timestamp(hit: dict[str, Any]) -> datetime:
 
 def normalize_hn_hit(hit: dict[str, Any], source: FeedSource) -> RawArticle | None:
     """Convert an Algolia Show HN hit object into a RawArticle."""
-    title = strip_html(str(hit.get("title") or ""), max_length=300)
+    raw_title = strip_html(str(hit.get("title") or ""), max_length=300)
+    title = _SHOW_HN_PREFIX_RE.sub("", raw_title).strip()
     object_id = str(hit.get("objectID") or "").strip()
     if not title or not object_id:
+        return None
+
+    points = hit.get("points")
+    points_int = points if isinstance(points, int) else None
+    if source.min_points > 0 and (points_int is None or points_int < source.min_points):
         return None
 
     hn_discussion_url = f"https://news.ycombinator.com/item?id={object_id}"
@@ -193,11 +202,10 @@ def normalize_hn_hit(hit: dict[str, Any], source: FeedSource) -> RawArticle | No
     tool_url = raw_tool_url if raw_tool_url.startswith(("http://", "https://")) else None
 
     story_text = strip_html(str(hit.get("story_text") or ""))
-    points = hit.get("points")
     num_comments = hit.get("num_comments")
     meta_parts: list[str] = []
-    if isinstance(points, int):
-        meta_parts.append(f"{points} points")
+    if points_int is not None:
+        meta_parts.append(f"{points_int} points")
     if isinstance(num_comments, int):
         meta_parts.append(f"{num_comments} comments")
 
@@ -221,7 +229,138 @@ def normalize_hn_hit(hit: dict[str, Any], source: FeedSource) -> RawArticle | No
         category=source.category,
         tool_url=tool_url,
         repo_url=repo_url,
+        stream_hint=source.stream_hint,
+        points_or_stars=points_int,
     )
+
+
+def _parse_iso_timestamp(*candidates: object) -> datetime:
+    for raw in candidates:
+        if isinstance(raw, str) and raw.strip():
+            try:
+                parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+                return (
+                    parsed.astimezone(timezone.utc)
+                    if parsed.tzinfo
+                    else parsed.replace(tzinfo=timezone.utc)
+                )
+            except ValueError:
+                continue
+    return datetime.now(timezone.utc)
+
+
+def normalize_github_repo(item: dict[str, Any], source: FeedSource) -> RawArticle | None:
+    """Convert a GitHub Repositories Search API item into a RawArticle."""
+    if item.get("archived") is True:
+        return None
+
+    full_name = str(item.get("full_name") or item.get("name") or "").strip()
+    html_url = str(item.get("html_url") or "").strip()
+    if not full_name or not html_url.startswith(("http://", "https://")):
+        return None
+
+    stars = item.get("stargazers_count")
+    stars_int = stars if isinstance(stars, int) else 0
+    if source.min_points > 0 and stars_int < source.min_points:
+        return None
+
+    raw_homepage = str(item.get("homepage") or "").strip()
+    tool_url = (
+        raw_homepage
+        if raw_homepage.startswith(("http://", "https://"))
+        else html_url
+    )
+
+    description = strip_html(str(item.get("description") or ""), max_length=350)
+    language = str(item.get("language") or "").strip()
+    raw_topics = item.get("topics")
+    topics = (
+        [str(t).strip() for t in raw_topics if isinstance(t, str) and t.strip()][:5]
+        if isinstance(raw_topics, list)
+        else []
+    )
+
+    meta_parts = [f"{stars_int} stars"]
+    if language:
+        meta_parts.append(language)
+    if topics:
+        meta_parts.append(f"topics: {', '.join(topics)}")
+
+    meta_str = ", ".join(meta_parts)
+    raw_summary = f"{description} ({meta_str})" if description else f"GitHub repository ({meta_str})"
+
+    published_at = _parse_iso_timestamp(
+        item.get("pushed_at"),
+        item.get("updated_at"),
+        item.get("created_at"),
+    )
+
+    return RawArticle(
+        title=full_name,
+        source_name=source.name,
+        source_url=html_url,
+        published_at=published_at,
+        raw_summary=raw_summary[:MAX_SUMMARY_LENGTH],
+        category=source.category,
+        tool_url=tool_url,
+        repo_url=html_url,
+        stream_hint=source.stream_hint,
+        points_or_stars=stars_int,
+    )
+
+
+def fetch_github_search_feed(
+    source: FeedSource, client: httpx.Client
+) -> list[RawArticle]:
+    """Fetch AI tool repositories from the GitHub Repositories Search API."""
+    headers: dict[str, str] = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    try:
+        response = client.get(source.url, headers=headers)
+        response.raise_for_status()
+        payload = response.json()
+    except httpx.TimeoutException:
+        logger.warning(
+            "Timed out fetching GitHub search feed '%s' (%s)",
+            source.name,
+            source.url,
+        )
+        return []
+    except httpx.HTTPError as exc:
+        logger.warning(
+            "HTTP error fetching GitHub search feed '%s' (%s): %s",
+            source.name,
+            source.url,
+            exc,
+        )
+        return []
+    except ValueError as exc:
+        logger.warning(
+            "Invalid JSON from GitHub search feed '%s' (%s): %s",
+            source.name,
+            source.url,
+            exc,
+        )
+        return []
+
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        logger.warning("Unexpected GitHub search payload for '%s'", source.name)
+        return []
+
+    articles: list[RawArticle] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        article = normalize_github_repo(item, source)
+        if article is not None:
+            articles.append(article)
+
+    logger.info("Fetched %d GitHub repos from '%s'", len(articles), source.name)
+    return articles
 
 
 def fetch_hn_show_feed(source: FeedSource, client: httpx.Client) -> list[RawArticle]:
@@ -258,9 +397,11 @@ def fetch_hn_show_feed(source: FeedSource, client: httpx.Client) -> list[RawArti
 
 
 def fetch_feed(source: FeedSource, client: httpx.Client) -> list[RawArticle]:
-    """Fetch and normalize a single feed (RSS/Atom or Show HN API). Never raises."""
+    """Fetch and normalize a single feed (RSS/Atom, Show HN, or GitHub Search). Never raises."""
     if source.source_type == "hn_show":
         return fetch_hn_show_feed(source, client)
+    if source.source_type == "github_search":
+        return fetch_github_search_feed(source, client)
 
     try:
         response = client.get(source.url)

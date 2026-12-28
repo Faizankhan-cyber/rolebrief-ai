@@ -11,6 +11,7 @@ from pipeline.fetcher import (
     fetch_all_feeds,
     fetch_feed,
     normalize_entry,
+    normalize_github_repo,
     normalize_hn_hit,
     parse_entry_date,
     strip_html,
@@ -403,11 +404,28 @@ def test_normalize_hn_hit_extracts_tool_and_repo_urls():
 
     article = normalize_hn_hit(hit, source)
     assert article is not None
+    assert article.title == "LocalEval – offline LLM eval CLI"
+    assert article.points_or_stars == 142
     assert article.source_url == "https://news.ycombinator.com/item?id=42990011"
     assert article.tool_url == "https://github.com/acme/localeval"
     assert article.repo_url == "https://github.com/acme/localeval"
     assert "Runs golden test sets locally." in article.raw_summary
     assert "142 points" in article.raw_summary
+
+
+def test_normalize_hn_hit_filters_below_min_points():
+    source = make_source(
+        name="Show HN",
+        url="https://hn.algolia.com/api/v1/search_by_date?tags=show_hn",
+        source_type="hn_show",
+        min_points=10,
+    )
+    low_signal = {
+        "objectID": "100",
+        "title": "Show HN: Tiny demo",
+        "points": 3,
+    }
+    assert normalize_hn_hit(low_signal, source) is None
 
 
 def test_fetch_feed_dispatches_hn_show_json():
@@ -437,8 +455,87 @@ def test_fetch_feed_dispatches_hn_show_json():
         articles = fetch_feed(source, client)
 
     assert len(articles) == 1
-    assert articles[0].title == "Show HN: KubeWhisper"
+    assert articles[0].title == "KubeWhisper"
     assert articles[0].tool_url == "https://kubewhisper.dev"
     assert articles[0].source_url == "https://news.ycombinator.com/item?id=999"
+    assert articles[0].points_or_stars == 88
     assert articles[0].published_at == datetime(2026, 12, 8, 10, 0, tzinfo=timezone.utc)
+
+
+def test_normalize_github_repo_extracts_homepage_stars_and_skips_archived():
+    source = make_source(
+        name="GitHub AI Repos",
+        url="https://api.github.com/search/repositories?q=ai",
+        source_type="github_search",
+        stream_hint="ai_agents",
+        min_points=25,
+    )
+    repo = {
+        "full_name": "acme/patchpilot-cli",
+        "html_url": "https://github.com/acme/patchpilot-cli",
+        "homepage": "https://patchpilot.dev",
+        "description": "Terminal AI agent for CI triage.",
+        "stargazers_count": 320,
+        "language": "Python",
+        "topics": ["ai", "agent", "cli"],
+        "pushed_at": "2026-12-27T08:00:00Z",
+        "archived": False,
+    }
+    article = normalize_github_repo(repo, source)
+    assert article is not None
+    assert article.title == "acme/patchpilot-cli"
+    assert article.tool_url == "https://patchpilot.dev"
+    assert article.repo_url == "https://github.com/acme/patchpilot-cli"
+    assert article.points_or_stars == 320
+    assert article.stream_hint == "ai_agents"
+    assert "320 stars" in article.raw_summary
+    assert "Python" in article.raw_summary
+
+    archived = {**repo, "archived": True}
+    assert normalize_github_repo(archived, source) is None
+
+    low_stars = {**repo, "stargazers_count": 10}
+    assert normalize_github_repo(low_stars, source) is None
+
+
+def test_fetch_feed_dispatches_github_search_with_optional_token(monkeypatch):
+    captured_headers: list[dict[str, str]] = []
+    payload = {
+        "items": [
+            {
+                "full_name": "acme/evalbench",
+                "html_url": "https://github.com/acme/evalbench",
+                "homepage": "",
+                "description": "Local LLM eval runner",
+                "stargazers_count": 150,
+                "pushed_at": "2026-12-27T12:00:00Z",
+            }
+        ]
+    }
+    source = make_source(
+        name="GitHub AI Repos",
+        url="https://api.github.com/search/repositories?q=llm",
+        source_type="github_search",
+        min_points=25,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_headers.append(dict(request.headers))
+        return httpx.Response(200, json=payload)
+
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_token")
+    with mock_client(handler) as client:
+        articles = fetch_feed(source, client)
+
+    assert len(articles) == 1
+    assert articles[0].tool_url == "https://github.com/acme/evalbench"
+    assert articles[0].repo_url == "https://github.com/acme/evalbench"
+    assert captured_headers[0].get("authorization") == "Bearer ghp_test_token"
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    with mock_client(handler) as client:
+        articles_unauth = fetch_feed(source, client)
+
+    assert len(articles_unauth) == 1
+    assert "authorization" not in captured_headers[1]
 
